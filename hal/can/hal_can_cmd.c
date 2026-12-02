@@ -52,6 +52,16 @@ static uint8_t s_rxbuf_head  = 0U;  /**< 下一写位置 */
 static uint8_t s_rxbuf_tail  = 0U;  /**< 下一读位置 */
 static uint8_t s_rxbuf_count = 0U;  /**< 当前条目数 */
 static uint8_t s_attached    = 0U;  /**< sniffer 是否已注册(幂等) */
+static volatile uint16_t s_last_tx_handle; /**< 最近一次完成回调带回的句柄 */
+static uint16_t s_tx_seq;                  /**< 发送序号, 写入 tx_handle 供确认链路验证 */
+
+/**
+ * @brief 发送完成回调
+ * @param controller 通道号
+ * @param tx_handle  发送时登记的句柄
+ * @details 仅记录最后一个句柄，供 can diag 观察确认通路是否接通。
+ */
+static void can_cmd_tx_cb(uint8_t controller, uint16_t tx_handle);
 
 /**
  * @brief ring 推入一帧(满则覆盖最旧)
@@ -83,6 +93,12 @@ static void can_cmd_sniff_cb(uint8_t controller, const hal_can_frame_t *frame)
     }
 }
 
+static void can_cmd_tx_cb(uint8_t controller, uint16_t tx_handle)
+{
+    HAL_UNUSED(controller);
+    s_last_tx_handle = tx_handle;
+}
+
 /**
  * @brief 注册 sniffer 回调到所有通道(仅一次)
  * @retval HAL_OK 成功
@@ -100,6 +116,7 @@ hal_status_t hal_can_cmd_attach(void)
         hal_can_t *bus = hal_can_get_ch(i);
         if (bus != NULL) {
             hal_can_set_rx_callback(bus, can_cmd_sniff_cb);
+            hal_can_set_tx_callback(bus, can_cmd_tx_cb);
         }
     }
     s_attached = 1U;
@@ -185,11 +202,12 @@ static void can_cmd_print_frame(uint8_t ch, const hal_can_frame_t *frame)
 {
     uint8_t i;
 
-    hal_sh_print("[ch=%u id=0x%X %s dlc=%u]",
+    hal_sh_print("[ch=%u id=0x%X %s dlc=%u t=%u]",
                  (unsigned int)ch,
                  (unsigned int)frame->id,
                  (frame->id_type == HAL_CAN_ID_EXT) ? "ext" : "std",
-                 (unsigned int)frame->dlc);
+                 (unsigned int)frame->dlc,
+                 (unsigned int)frame->timestamp_ms);
     for (i = 0U; i < frame->dlc; i++) {
         hal_sh_print(" %02X", (unsigned int)frame->data[i]);
     }
@@ -326,6 +344,7 @@ static void can_cmd_send(int argc, char *argv[])
         f.data[i] = (uint8_t)b;
     }
 
+    f.tx_handle = ++s_tx_seq;   /* 自动序号, 完成回调原样带回 */
     status = hal_can_send_ch(idx, &f);
     if (status == HAL_OK) {
         hal_sh_print("can: send ch=%u id=0x%X %s dlc=%u QUEUED\r\n",
@@ -400,6 +419,7 @@ static void can_cmd_diag(int argc, char *argv[])
     hal_sh_print("  last_err=%d err_event=%u err_status=0x%X tx_cancel=%u\r\n",
                  (int)d.last_error, (unsigned int)d.last_error_event,
                  (unsigned int)d.last_error_status, (unsigned int)d.tx_cancel_count);
+    hal_sh_print("  last_tx_handle=%u\r\n", (unsigned int)s_last_tx_handle);
     if (d.snap_valid != 0U) {
         hal_sh_print("  snap: MCR=0x%08X CTRL1=0x%08X ECR=0x%08X ESR1=0x%08X IFLAG1=0x%08X\r\n",
                      (unsigned int)d.mcr_snap, (unsigned int)d.ctrl1_snap,

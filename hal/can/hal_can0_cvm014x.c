@@ -20,6 +20,7 @@
 #include "hal_can.h"
 #include "hal_clock.h"
 #include "hal_irq.h"
+#include "hal_systick.h"
 #include "lwrb.h"
 #include "drivers/flexcan/flexcan_drv.h"
 #include "drivers/cpu/cva/CVM014x.h"
@@ -88,6 +89,8 @@ typedef enum {
 
 static volatile can_recovery_state_t s_recovery;
 static uint32_t s_tx_pending;
+static uint16_t s_tx_handle[HAL_CAN0_TX_MB_MAX];  /* 各 TX 槽登记的句柄, 完成时回传 */
+static hal_can_tx_callback_t s_tx_cb;             /* 发送完成回调(NULL=不通知) */
 
 /**
  * @brief  抓取关键寄存器快照存入 diag(引擎死因判据)
@@ -263,6 +266,7 @@ static hal_status_t can_init(hal_can_t *self)
     self->started  = 0U;
     self->tx_round = 0U;
     s_tx_pending = 0U;
+    (void)memset(s_tx_handle, 0, sizeof(s_tx_handle));
     s_recovery = CAN_RECOVERY_IDLE;
     (void)memset(&self->diag, 0, sizeof(self->diag));
     (void)memset(s_rx_cb, 0, sizeof(s_rx_cb));
@@ -407,7 +411,9 @@ static hal_status_t can_stop(hal_can_t *self)
 /* 发送与轮询由同一个任务调用，TX 邮箱不启用中断。 */
 static void can_complete_tx(hal_can_t *self)
 {
-    uint8_t slot;
+    uint16_t done[HAL_CAN0_TX_MB_MAX];
+    uint8_t  count = 0U;
+    uint8_t  slot;
 
     for (slot = 0U; slot < s_tx_mb_num; slot++) {
         uint32_t bit = 1UL << slot;
@@ -418,6 +424,15 @@ static void can_complete_tx(hal_can_t *self)
             FlexCanDrv_ClearMsgObjFlag(&s_drv, mb);
             s_tx_pending &= ~bit;
             self->diag.tx_done_count++;
+            done[count] = s_tx_handle[slot];
+            count++;
+        }
+    }
+
+    /* 回调放到扫描之后统一触发：回调里可能立刻发下一帧，重入扫描会重复取同一槽。 */
+    for (slot = 0U; slot < count; slot++) {
+        if (s_tx_cb != NULL) {
+            s_tx_cb(self->obj.instance, done[slot]);
         }
     }
 }
@@ -476,6 +491,7 @@ static hal_status_t can_send(hal_can_t *self, const hal_can_frame_t *frame)
         return HAL_ERR_CAN_BUS_OFF;
     }
     s_tx_pending |= 1UL << slot;
+    s_tx_handle[slot] = frame->tx_handle;
     FlexCanDrv_TransmitMsg(&s_drv, &msg_obj);
     self->tx_round = (uint8_t)((slot + 1U) % s_tx_mb_num);
     self->diag.tx_count++;
@@ -655,6 +671,8 @@ static void can_rx_isr_collect(void)
                 frame.dlc = (msg_obj.dlc > HAL_CAN_MAX_DLC)
                           ? HAL_CAN_MAX_DLC : msg_obj.dlc;
                 (void)memcpy(frame.data, msg_obj.data, frame.dlc);
+                frame.tx_handle     = 0U;
+                frame.timestamp_ms  = hal_systick_ms();
                 can_rx_store(&hal_can0, &frame);
             }
         }
@@ -728,6 +746,12 @@ void CAN0_ORed_Handler(void)
 /* ================================================================
  * CAN0 方法表与实例
  * ================================================================ */
+static void can_set_tx_callback(hal_can_t *self, hal_can_tx_callback_t callback)
+{
+    HAL_UNUSED(self);
+    s_tx_cb = callback;
+}
+
 static const hal_can_ops_t hal_can0_ops = {
     .init            = can_init,
     .deinit          = can_deinit,
@@ -738,6 +762,7 @@ static const hal_can_ops_t hal_can0_ops = {
     .set_rx_callback = can_set_rx_callback,
     .get_diag        = can_get_diag,
     .get_regs        = can_get_regs,
+    .set_tx_callback = can_set_tx_callback,
 };
 
 hal_can_t hal_can0 = {

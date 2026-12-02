@@ -87,6 +87,8 @@ typedef struct {
     hal_can_id_type_t id_type;   /**< ID 类型: 标准帧/扩展帧 */
     uint8_t           dlc;       /**< 数据长度(字节) */
     uint8_t           data[HAL_CAN_MAX_DLC]; /**< 数据载荷 */
+    uint16_t          tx_handle;    /**< 发送时调用方填写, TX 完成回调原样带回; 0=不关心 */
+    uint32_t          timestamp_ms; /**< 接收时刻(ms), 收帧时由驱动填写; 发送时忽略 */
 } hal_can_frame_t;
 
 /**
@@ -124,6 +126,15 @@ typedef struct {
  */
 typedef void (*hal_can_rx_callback_t)(uint8_t controller,
                                       const hal_can_frame_t *frame);
+
+/**
+ * @brief 发送完成回调
+ * @param controller 硬件控制器实例号
+ * @param tx_handle  发送时 hal_can_frame_t.tx_handle 的值, 原样带回
+ * @details TX 邮箱未开中断, 完成由 poll()/send() 轮询检测, 因此本回调运行在
+ *          调用上下文而非中断。ISO-TP 用它推进连续帧, 不必依赖 N_As 超时兜底。
+ */
+typedef void (*hal_can_tx_callback_t)(uint8_t controller, uint16_t tx_handle);
 
 /** @brief 通道诊断统计信息 */
 typedef struct {
@@ -199,6 +210,8 @@ typedef struct hal_can_ops {
     void (*get_diag)(hal_can_t *self, hal_can_diag_t *diag);
     /** @brief 读取关键寄存器实时快照(原始值, 供 'can reg' 位域分解; vtable 末尾追加) */
     void (*get_regs)(hal_can_t *self, hal_can_regs_t *regs);
+    /** @brief 注册发送完成回调(vtable 末尾追加); 传 NULL 取消 */
+    void (*set_tx_callback)(hal_can_t *self, hal_can_tx_callback_t callback);
 } hal_can_ops_t;
 
 /**
@@ -283,6 +296,15 @@ static inline void hal_can_get_diag(hal_can_t *self, hal_can_diag_t *diag)
 static inline void hal_can_get_regs(hal_can_t *self, hal_can_regs_t *regs)
 {
     self->ops->get_regs(self, regs);
+}
+
+/** @brief 注册发送完成回调 @note 本函数仅转发 self->ops->set_tx_callback */
+static inline void hal_can_set_tx_callback(hal_can_t *self,
+                                           hal_can_tx_callback_t callback)
+{
+    if (self->ops->set_tx_callback != NULL) {
+        self->ops->set_tx_callback(self, callback);
+    }
 }
 
 /** @brief 通道硬件是否已初始化(@ref hal_can_init 成功)
