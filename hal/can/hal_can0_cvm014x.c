@@ -44,6 +44,8 @@
  * 铁律: 数组容量必须与 RX 上限联动 —— 改 cfg 滤波表项数, 先改这里。 */
 #define HAL_CAN0_RX_MB_MAX   (34U)   /**< RX 邮箱上限(= cfg 通道 0 滤波表项数上限) */
 #define HAL_CAN0_TX_MB_MAX   (4U)    /**< TX 邮箱上限(can_send N 缓冲轮换) */
+#define CAN_FREEZE_WAIT_MAX  (10000U) /**< 进 Freeze 的等待循环上限(SDK 原为无界) */
+#define CAN_MCR_MDIS         (1UL << 31) /**< MCR 模块禁用位 */
 #define HAL_CAN0_MB_TOTAL    (HAL_CAN0_RX_MB_MAX + HAL_CAN0_TX_MB_MAX) /**< MB 总数 */
 static uint8_t s_rx_mb_num = 8U;     /**< RX 邮箱总数(= 滤波表项数), 默认 8 */
 static uint8_t s_rx_is_ext[HAL_CAN0_RX_MB_MAX]; /**< 每个 RX MB 的帧类型(1=扩展帧), ISR 标记 id_type 用 */
@@ -301,6 +303,12 @@ static hal_status_t can_init(hal_can_t *self)
      * Configure 内部的 SetClockSource 正常生效, 此处只需快照验证配置落位。 */
     can_snap_regs(self);
 
+    /* Configure 返回 void，只能按落位后的 MDIS 判断模块是否真的使能；
+     * 仍为 1 说明时钟门或解锁未成功，配置没有生效。 */
+    if ((self->diag.mcr_snap & CAN_MCR_MDIS) != 0U) {
+        return HAL_ERR_HARDWARE;
+    }
+
     self->initialized = 1U;
     return HAL_OK;
 }
@@ -367,7 +375,9 @@ static hal_status_t can_stop(hal_can_t *self)
         (uint16_t)CAN0_ORed_32_47_MB_IRQn, (uint16_t)CAN0_ORed_48_63_MB_IRQn,
         (uint16_t)CAN0_ORed_64_79_MB_IRQn, (uint16_t)CAN0_ORed_80_95_MB_IRQn,
     };
+    FlexCanRegType *reg = s_drv.flexCanReg;
     uint8_t i;
+    uint32_t wait;
 
     if (self->initialized == 0U) {
         return HAL_ERR_NOT_INIT;
@@ -376,6 +386,20 @@ static hal_status_t can_stop(hal_can_t *self)
     for (i = 0U; i < 6U; i++) {
         hal_irq_disable(s_mb_irqs[i]);
     }
+
+    /* 真正停止通信：进 Freeze + HALT，硬件不再参与总线仲裁与应答。
+     * 保留 MB 与时序配置，再次 start() 时 SDK 的 Start 会清掉这两位。
+     * SDK 的等待是无界的，这里加计数上限，避免总线异常时卡死。 */
+    FlexCanReg_SetFreezeMode(reg, true);
+    FlexCanReg_SetHaltMode(reg, true);
+    for (wait = 0U; (wait < CAN_FREEZE_WAIT_MAX) && FlexCanReg_GetFreezeAck(reg); wait++) {
+    }
+
+    /* 丢弃排队中的发送请求，避免 start() 后补发陈旧帧。 */
+    hal_irq_critical_enter();
+    s_tx_pending = 0U;
+    hal_irq_critical_exit();
+
     self->started = 0U;
     return HAL_OK;
 }

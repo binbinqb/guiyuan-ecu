@@ -65,8 +65,28 @@ typedef enum {
 void hal_irq_init(void);
 
 /**
- * @brief 进入临界区: PRIMASK 关中断 + 嵌套计数
- * @note  可重入, ISR 内调用安全。
+ * @brief 可保存的中断屏蔽状态
+ * @details 由 @ref hal_irq_save 返回, 交给 @ref hal_irq_restore 原样恢复。
+ */
+typedef uint32_t hal_irq_state_t;
+
+/**
+ * @brief 保存当前中断屏蔽状态并关中断
+ * @return 进入前的状态, 供 @ref hal_irq_restore 使用
+ * @note  与 enter/exit 的区别: enter/exit 用嵌套计数, 退出时**无条件**恢复成开中断;
+ *        本接口记录原状态, 适用于调用前中断可能已关闭的场合(如 ISR 内)。
+ */
+hal_irq_state_t hal_irq_save(void);
+
+/**
+ * @brief 恢复 @ref hal_irq_save 记录的中断屏蔽状态
+ * @param state hal_irq_save 的返回值
+ */
+void hal_irq_restore(hal_irq_state_t state);
+
+/**
+ * @brief 进入临界区: 嵌套计数, 首次进入时记录并关闭中断
+ * @note  可重入, ISR 内调用安全。退出时按首次进入前记录的状态恢复。
  */
 void hal_irq_critical_enter(void);
 

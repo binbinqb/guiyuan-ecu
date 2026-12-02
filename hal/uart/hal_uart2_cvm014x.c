@@ -53,20 +53,17 @@ static bool baud_is_valid(hal_uart_baud_t baud)
     }
 }
 
-/* 单字节入环, 满则丢最旧(丢旧保新)并计数
- * 在临界区内完成"丢最旧+写新", 避免与 poll/read 的读指针竞争 */
+/* 单字节入环。队列满时丢弃新到的字节并计数：
+ * 生产者（本 ISR）不改动消费者的读指针，否则破坏 SPSC 所有权。 */
 static void ring_push(uint8_t data)
 {
     hal_irq_critical_enter();
 
-    if (lwrb_get_free(&s_rx_ring) == 0U) {
-        (void)lwrb_skip(&s_rx_ring, 1U);
-        hal_uart2.diag.rx_ovf_count++;
-    }
     if (lwrb_write(&s_rx_ring, &data, 1U) == 0U) {
-        hal_uart2.diag.rx_ovf_count++;   /* 写入未成功, 独立计数 */
+        hal_uart2.diag.rx_ovf_count++;
+    } else {
+        s_rx_pending = 1U;
     }
-    s_rx_pending = 1U;
 
     hal_irq_critical_exit();
 }

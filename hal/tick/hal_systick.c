@@ -42,11 +42,12 @@ void hal_systick_delay_ms(uint32_t delay_ms)
 #else
 
 static volatile uint32_t tick_ms;
+static uint32_t tick_period_ms = 1U;
 
-/* SysTick 1 ms 中断：只累加计数，周期工作由调度器按差值执行。 */
+/* SysTick 中断：按配置的节拍周期累加，周期为 1 ms 时等价于每次加 1。 */
 void SysTick_Handler(void)
 {
-    tick_ms++;
+    tick_ms += tick_period_ms;
 }
 
 int hal_systick_init(uint32_t core_clock_hz, uint32_t period_ms)
@@ -56,6 +57,7 @@ int hal_systick_init(uint32_t core_clock_hz, uint32_t period_ms)
     }
 
     core_hz = core_clock_hz;
+    tick_period_ms = period_ms;
     tick_ms = 0U;
     return (SysTick_Config(core_clock_hz / (1000U * period_ms)) == 0U) ? 0 : -1;
 }
@@ -85,6 +87,7 @@ void hal_systick_delay_ms(uint32_t delay_ms)
 void hal_systick_delay_us(uint32_t delay_us)
 {
     uint32_t cycles;
+    uint32_t start;
 
     if (core_hz == 0U) {
         return;
@@ -95,8 +98,9 @@ void hal_systick_delay_us(uint32_t delay_us)
         CoreDebug->DEMCR |= CoreDebug_DEMCR_TRCENA_Msk;
     }
     DWT->CTRL |= DWT_CTRL_CYCCNTENA_Msk;
-    DWT->CYCCNT = 0U;
 
-    while (DWT->CYCCNT < cycles) {
+    /* 读起始值做差值，不清零计数器：CYCCNT 可能被耗时统计共用。 */
+    start = DWT->CYCCNT;
+    while ((DWT->CYCCNT - start) < cycles) {
     }
 }

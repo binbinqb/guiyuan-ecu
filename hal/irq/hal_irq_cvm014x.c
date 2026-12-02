@@ -68,6 +68,7 @@ static const IRQn_Type s_irq_id_map[] = {
 };
 
 static volatile uint32_t s_critical_depth;   /**< 临界区嵌套深度 */
+static uint32_t          s_saved_primask;    /**< 首次进入临界区前的 PRIMASK */
 static bool              s_inited;           /**< 初始化完成标志 */
 
 /* ── 接口实现 ─────────────────────────────────────────────── */
@@ -97,10 +98,23 @@ void hal_irq_init(void)
 }
 
 /** @brief 进入临界区: PRIMASK 关中断 + 嵌套计数(接口见 hal_irq.h) */
+hal_irq_state_t hal_irq_save(void)
+{
+    hal_irq_state_t state = (hal_irq_state_t)__get_PRIMASK();
+
+    __disable_irq();
+    return state;
+}
+
+void hal_irq_restore(hal_irq_state_t state)
+{
+    __set_PRIMASK((uint32_t)state);
+}
+
 void hal_irq_critical_enter(void)
 {
     if (s_critical_depth == 0U) {
-        IrqDrv_DisableGlobalInterrupt();    /* PRIMASK=1, 关全部可屏蔽中断 */
+        s_saved_primask = hal_irq_save();
     }
     s_critical_depth++;
 }
@@ -111,7 +125,7 @@ void hal_irq_critical_exit(void)
     if (s_critical_depth > 0U) {
         s_critical_depth--;
         if (s_critical_depth == 0U) {
-            IrqDrv_EnableGlobalInterrupt(); /* PRIMASK=0, 恢复中断 */
+            hal_irq_restore(s_saved_primask);
         }
     }
 }
