@@ -13,6 +13,15 @@ $keil = 'C:\app\Keil_v5'
 python scripts/configure.py --armclang "$keil\ARM\ARMCLANG\Bin\armclang.exe"
 ```
 
-打开 `project/cvm0146_can_diag/cvm0146_can_diag.uvprojx`，选择 `CVM0146_BareMetal` 或 `CVM0146_FreeRTOS`。Keil 编译前会核对当前 Target 的配置和源码清单。AXF、HEX 和链接 Map 分别输出到 `build/cvm0146_can_diag/baremetal/` 与 `build/cvm0146_can_diag/freertos/`。
+使用 `./scripts/open_keil.ps1 -Keil $keil` 打开工程，选择 `CVM0146_BareMetal` 或 `CVM0146_FreeRTOS`。启动脚本为 µVision 进程加入 `ARM/Segger` DLL 搜索目录。Keil 编译前会核对当前 Target 的配置和源码清单。AXF、HEX 和链接 Map 分别输出到 `build/cvm0146_can_diag/baremetal/` 与 `build/cvm0146_can_diag/freertos/`。
 
-当前实现用于验证双 Target 启动和 PTD1 心跳。GPIO、时钟、看门狗和 LPIT 时基通过曦华 SDK 驱动访问。独立启动样板关闭看门狗，产品固件由健康监督管理看门狗。[台架接线与官方示例](docs/bench.md) · [编码规范](docs/coding-standards.md)
+当前实现为裸机固件，提供 GPIO、时钟、1 ms 时基、UART2 与 CAN0 五类 HAL，并由 UART2 上的 `hal_sh` 命令解释器驱动台架验证。时钟树由 SDK 的 `SystemInit` 建立，裸机用 SysTick 中断累计毫秒，FreeRTOS 直接使用内核 Tick。独立启动样板关闭看门狗，产品固件由健康监督管理看门狗。
+
+```text
+hal/include/      跨平台接口（hal_comm / gpio / clock / irq / systick / uart / can）
+hal/<module>/     框架层（段遍历、分发）+ <module>_cvm014x.c 平台实现
+hal/sh/           命令解释器，命令经 hal_sh_cmd 链接段注册
+platform/boards/  cfg_gpio / cfg_clock / cfg_irq / cfg_uart / cfg_can 板级数据表
+```
+
+`hal/` 移植自 `T:/CVM014x/Src/hal`，保留原有风格，不受编码规范的命名与注释规则约束。台架冒烟用 `python tests/bench_verify.py --port COM4 --channel 0`。[台架接线与官方示例](docs/bench.md) · [编码规范](docs/coding-standards.md)

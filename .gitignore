@@ -1,7 +1,11 @@
 /build/
 /vendor/cva-m01xx
+/vendor/cvm014x-hal/
 /project/cvm0146_can_diag/*.uvprojx
 /project/cvm0146_can_diag/*.uvoptx
 /project/cvm0146_can_diag/*.uvguix.*
+/project/cvm0146_can_diag/JLinkLog.txt
+/project/cvm0146_can_diag/JLinkSettings.ini
+/.workbuddy/
 __pycache__/
 /docs/mcu/*.pdf

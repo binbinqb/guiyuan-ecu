@@ -67,7 +67,7 @@ def create_target(template, sdk, backend, config):
     startup = device / "drivers/cpu/startup"
     kernel = sdk / FREERTOS_PATH
     output = build_dir(backend)
-    scatter = device / "linker/CVM0146_flash.sct"
+    scatter = PROJECT / "linker/cvm0146_flash.sct"
     if not scatter.is_file():
         raise FileNotFoundError(scatter)
 
@@ -84,13 +84,27 @@ def create_target(template, sdk, backend, config):
     hook.find("UserProg1Name").text = f'..\\..\\scripts\\prebuild.cmd {backend}'
     hook.find("nStopB1X").text = "2"
 
-    includes = [ROOT, ROOT / "core", BOARD, SOC, output, device, device / "reg"]
+    includes = [ROOT, ROOT / "core", ROOT / "hal/include", ROOT / "hal/sh", BOARD, SOC,
+                output, device, device / "reg"]
     use_freertos = config.syms["FREERTOS"].str_value == "y"
     if use_freertos:
         includes.extend([PROJECT / "config", kernel / "include", kernel / "portable/Keil/ARM_CM4F"])
     arm = options.find("TargetArmAds")
     arm.find("Cads/VariousControls/IncludePath").text = ";".join(map(keil_path, includes))
     arm.find("LDads/ScatterFile").text = keil_path(scatter)
+
+    # 段注册表（引脚 / shell 命令）靠链接段遍历，scatter 里已显式收集，
+    # 这里再保一次，避免未引用时被整段删除。
+    misc = arm.find("LDads/Misc")
+    if misc is not None:
+        misc.text = "--keep=*(gpio_pins) --keep=*(hal_sh_cmd)"
+
+    # _USE_EXT_OSC_: 时钟树由 SDK 的 SystemInit 建立，需外部晶振分支才配置 PLL 到 120 MHz。
+    # LWRB_DISABLE_ATOMIC: armclang 无 <stdatomic.h>，lwrb 退回单生产/单消费语义。
+    define = arm.find("Cads/VariousControls/Define")
+    for macro in ("_USE_EXT_OSC_", "LWRB_DISABLE_ATOMIC"):
+        if macro not in define.text:
+            define.text = define.text.rstrip(",") + "," + macro
 
     target.remove(target.find("Groups"))
     groups = ET.SubElement(target, "Groups")
@@ -99,17 +113,45 @@ def create_target(template, sdk, backend, config):
     excluded.find("CommonProperty/IncludeInBuild").text = "0"
     group_arm = ET.SubElement(excluded, "GroupArmAds")
     group_arm.extend(deepcopy(arm.find(section)) for section in ("Cads", "Aads"))
-    add_group(groups, "Application", [PROJECT / "src/main.c", ROOT / "core/periodic.c",
+    add_group(groups, "Application", [PROJECT / "src/main.c", PROJECT / "src/cmd_sys.c",
+                                     ROOT / "core/periodic.c",
                                      BOARD / "board.c", SOC / "soc.c"])
+    add_group(groups, "Board config", [BOARD / "cfg_irq.c", BOARD / "cfg_clock.c",
+                                      BOARD / "cfg_gpio.c", BOARD / "cfg_uart.c",
+                                      BOARD / "cfg_can.c"])
+    add_group(groups, "HAL", [
+        ROOT / "hal/gpio/hal_gpio.c",
+        ROOT / "hal/gpio/hal_gpio_cmd.c",
+        ROOT / "hal/clock/hal_clock_cmd.c",
+        ROOT / "hal/uart/hal_uart.c",
+        ROOT / "hal/uart/hal_uart_cmd.c",
+        ROOT / "hal/can/hal_can.c",
+        ROOT / "hal/can/hal_can_cmd.c",
+        ROOT / "hal/lwrb/lwrb.c",
+        ROOT / "hal/sh/hal_sh_core.c",
+        ROOT / "hal/sh/hal_sh_ext.c",
+        ROOT / "hal/sh/hal_sh_history.c",
+    ])
+    add_group(groups, "HAL CVM0146", [
+        ROOT / "hal/irq/hal_irq_cvm014x.c",
+        ROOT / "hal/clock/hal_clock_cvm014x.c",
+        ROOT / "hal/gpio/hal_gpio_cvm014x.c",
+        ROOT / "hal/uart/hal_uart2_cvm014x.c",
+        ROOT / "hal/can/hal_can0_cvm014x.c",
+        ROOT / "hal/rst/hal_reset_cvm014x.c",
+        SOC / "cpu.c",
+    ])
+    # 时基实现按 Kconfig 条件编译，不按 Target 选源文件。
+    add_group(groups, "HAL Tick", [ROOT / "hal/tick/hal_systick.c"])
     add_group(groups, "CVA Drivers", [
         device / "drivers" / name / f"{name}_drv.c"
-        for name in ("clock", "pins", "lpit", "wdg")
-    ])
-    add_group(groups, "Bare metal", [ROOT / "ports/baremetal/runtime.c", SOC / "wake_tick.c"],
+        for name in ("clock", "pins", "wdg", "uart", "flexcan", "reset")
+    ] + [device / "drivers/cpu/irq/irq_drv.c"])
+    add_group(groups, "Bare metal", [ROOT / "ports/baremetal/runtime.c"],
               excluded if use_freertos else None)
     add_group(groups, "CVM0146 Startup", [
         startup / "startup.c", output.parent / "startup_M014x.s",
-        startup / "system_M014x.c", SOC / "startup_runtime.c",
+        startup / "system_M014x.c", SOC / "semihosting.c",
     ])
     add_group(groups, "FreeRTOS", [
         ROOT / "ports/freertos/runtime.c",

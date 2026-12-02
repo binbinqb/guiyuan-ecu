@@ -1,15 +1,12 @@
 #include "runtime.h"
-#include "hal/monotonic.h"
-#include "wake_tick.h"
+#include "hal_cpu.h"
+#include "hal_systick.h"
 
+/* 时基由 board_init() 通过 hal_systick_init() 建立，本函数不会提前返回。 */
 void runtime_run(runtime_step_fn step)
 {
-    if (!wake_tick_start()) {
-        return;
-    }
-
     for (;;) {
-        step(time_now_ms());
-        wait_for_irq();
+        step(hal_systick_ms());
+        cpu_wait_for_interrupt();
     }
 }

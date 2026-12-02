@@ -1,5 +1,5 @@
 #include "runtime.h"
-#include "hal/monotonic.h"
+#include "hal_systick.h"
 #include "FreeRTOS.h"
 #include "task.h"
 
@@ -24,7 +24,7 @@ static void runtime_main(void *arg)
 {
     (void)arg;
     for (;;) {
-        run_step(time_now_ms());
+        run_step(hal_systick_ms());
         vTaskDelay(1U);
     }
 }

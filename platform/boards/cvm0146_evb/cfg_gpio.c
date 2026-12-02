@@ -1,0 +1,23 @@
+/* CVM0146 EVB 片内引脚注册。EXPORT_GPIO 把描述符放进 gpio_pins 段，
+ * hal_gpio_init() 遍历该段完成配置。引脚分配见 docs/bench.md。 */
+
+#include "cfg_gpio.h"
+
+/* 单色 LED：推挽输出，初始高电平即熄灭（低电平点亮）。 */
+EXPORT_GPIO(LED_R, HAL_GPIO_PP1, PTD1, 0);
+EXPORT_GPIO(LED_G, HAL_GPIO_PP1, PTD3, 0);
+EXPORT_GPIO(LED_B, HAL_GPIO_PP1, PTA17, 0);
+
+/* 按键：按下接地，需要内部上拉，松开读到高电平。 */
+EXPORT_GPIO(BTN1, HAL_GPIO_IPU, PTA12, 0);
+EXPORT_GPIO(BTN2, HAL_GPIO_IPU, PTA13, 0);
+EXPORT_GPIO(BTN3, HAL_GPIO_IPU, PTA14, 0);
+
+/* UART2：PTE12 发送（复用推挽），PTD17 接收（复用输入）。 */
+EXPORT_GPIO(UART2_TX, HAL_GPIO_AFPP, PTE12, 3);
+EXPORT_GPIO(UART2_RX, HAL_GPIO_AFIN, PTD17, 3);
+
+/* CAN0：PTE5 发送，PTE4 接收，复用功能 5；PTC1 为收发器 STB，初始待机。 */
+EXPORT_GPIO(CAN0_TX, HAL_GPIO_AFPP, PTE5, 5);
+EXPORT_GPIO(CAN0_RX, HAL_GPIO_AFIN, PTE4, 5);
+EXPORT_GPIO(CAN0_STB, HAL_GPIO_PP1, PTC1, 0);

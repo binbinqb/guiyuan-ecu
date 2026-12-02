@@ -23,3 +23,22 @@
 ## 已验证的启动样板
 
 两种 Target 均使用 Arm Compiler 6.7 编译并由 J-Link 烧录。复位运行后，每种固件读取 12 组输出锁存器和运行计数。两种固件均在 500、1000、1500、2000 ms 的调度点翻转 PTD1，启动错误和漏周期计数为 0。台架记录存放在本地 build/cvm0146_can_diag/ 对应 Target 的 flash_test.log。
+
+## HAL 与 shell 台架验证
+
+裸机固件 `CVM0146_BareMetal`（Code 85828 / RO 7736 / RW 120 / ZI 8732）由 J-Link V9.70 烧录，复位运行后经 UART2（COM4，115200-8N1）执行 `hal_sh` 命令。心跳改用蓝色 LED（PTA17），红绿两色留给输出验证。
+
+| 项目 | 命令 | 结果 |
+| --- | --- | --- |
+| 时基 | `sys` | uptime 单调推进，missed=0，start_err=0 |
+| 时钟 | `clock` | sys/core 120 MHz，apb 60 MHz，fls 8 MHz，uart2 源 60 MHz |
+| 引脚注册 | `gpio list` | 11 个描述符全部注册，含 3 LED、3 按键、UART2、CAN0 |
+| 输出 | `gpio LED_R 0` / `1` | 写后读回一致，LED 亮灭符合低电平点亮 |
+| 输入 | `gpio BTN1~3` | 松开态读到 1；按下变 0 需人工确认 |
+| CAN0 状态 | `can list` | run=1 baud=500000 rxmb=10 txmb=2 |
+| CAN0 发送 | `can send 0 123 4 11 22 33 44` | Kvaser 收到 0x123 `11 22 33 44` |
+| CAN0 接收 | Kvaser 发 0x321 | `rx` 计数由 0 增至 1 |
+
+`can list` 中的 `drop` 在未注册接收回调时随每次轮询递增：内核把队列帧读出但无消费者，计入 `rx_drop_count`。这是记账语义，不代表总线丢帧。
+
+冒烟脚本为 `tests/bench_verify.py`，覆盖上述 16 项检查（按键项需人工配合）。CAN1~CAN3 与 LIN 本阶段未注册、未验证。
