@@ -1,0 +1,17 @@
+mainmenu "Guiyuan ECU"
+
+choice RUNTIME
+    prompt "Runtime backend"
+    default BAREMETAL
+
+config BAREMETAL
+    bool "Bare metal"
+
+config FREERTOS
+    bool "FreeRTOS"
+endchoice
+
+config HEARTBEAT_MS
+    int "EVB LED toggle interval (ms)"
+    range 1 60000
+    default 500

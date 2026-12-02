@@ -1,0 +1,7 @@
+/build/
+/vendor/cva-m01xx
+/project/cvm0146_can_diag/*.uvprojx
+/project/cvm0146_can_diag/*.uvoptx
+/project/cvm0146_can_diag/*.uvguix.*
+__pycache__/
+/docs/mcu/*.pdf
