@@ -1,6 +1,7 @@
 #include "autoconfig.h"
 #include "board.h"
 #include "hal_can.h"
+#include "hal_can_cmd.h"
 #include "hal_sh.h"
 #include "periodic.h"
 #include "runtime.h"
@@ -33,6 +34,7 @@ static void run_once(uint32_t now_ms)
 int main(void)
 {
     if (board_init()) {
+        (void)hal_can_cmd_attach();
         hal_sh_banner();
         runtime_run(run_once);
         startup_error = STARTUP_RUNTIME_FAILED;

@@ -9,7 +9,7 @@
  *         例程同款(34 项精确 ID + mask=0xFFFFFFFF + 4 TX), 邮箱布局随之变为
  *         RX MB0~33 / TX MB34~37 —— 业务滤波表待验证通过后恢复
  *   - TX: MB 紧随 RX 之后, N 缓冲轮换(1~4), 非阻塞发送
- *   - 中断: 6 组 ORed MB 中断全部使能(demo 同款); 错误中断对齐期不开
+ *   - 中断: 6 组 ORed MB 中断全部使能(demo 同款); 单独使能 Bus-Off 中断
  *
  * 本文件是唯一 include CVM014x SDK 的地方(符合分层铁律)。
  * 遵守 MISRA C:2012 Required 规则。
@@ -26,9 +26,7 @@
 
 /* 硬件实例号 */
 #define CAN_INSTANCE    (0U)
-/* 发送完成确认的 spin 上限: 120MHz 下约 5ms, 覆盖 500k 慢帧/总线仲裁等待。
- * 超时不报错(帧可能仍在 FlexCAN 硬件重传队列中), 仅 tx_done 不计数 */
-#define HAL_CAN_TX_DONE_SPIN_MAX    (600000U)
+#define HAL_CAN_RX_POLL_BUDGET (8U)
 /* 邮箱布局(运行时由 can_build_mb_cfg 按 cfg 滤波表计算)
  * 约定: RX 占 MB[0 .. rx_n-1], TX 紧随其后占 MB[rx_n .. rx_n+tx_n-1]。
  * TX 号必须跟随 rx_n 而非写死, 否则 cfg 减少 RX 表项时 TX 会落到 msgNum 之外。
@@ -80,14 +78,20 @@ static hal_can_rx_callback_t s_rx_cb[HAL_CAN_RX_CB_MAX];
 /* MB 配置表(官方模式): FlexCanDrv_Configure 内部按此表逐 MB 调 CfgMsgObj,
  * 容量 = 上限 34 RX + 4 TX = 38(demo 对齐诊断配置的满额) */
 static FlexCanDrv_MsgCfgType s_mb_cfg[HAL_CAN0_MB_TOTAL];
-/* busoff 恢复请求(错误 ISR 置位, 主循环 poll 执行一次性恢复, 官方 demo 模式) */
-static uint8_t s_busoff_recovery_req = 0U;
+typedef enum {
+    CAN_RECOVERY_IDLE = 0,
+    CAN_RECOVERY_FREEZE,
+    CAN_RECOVERY_WAIT_BUS,
+} can_recovery_state_t;
+
+static volatile can_recovery_state_t s_recovery;
+static uint32_t s_tx_pending;
 
 /**
  * @brief  抓取关键寄存器快照存入 diag(引擎死因判据)
  * @details 快照 6 个寄存器: MCR(引擎开关状态)/CTRL1(CLKSRC+位时序)/ECR(TEC/REC
  *          错误计数)/ESR1(FLTCONF 状态)/IFLAG1(MB 标志)。init 尾调用一次验证
- *          配置落位; send 超时路径再调用抓"现场"(覆盖 init 快照)。
+ *          配置落位; Bus-Off 恢复前再次抓取现场。
  * @param[in] self CAN0 实例对象
  */
 static void can_snap_regs(hal_can_t *self)
@@ -176,17 +180,14 @@ static uint8_t can_build_mb_cfg(hal_can_t *self, FlexCanDrv_MsgCfgType *tbl)
 
 /**
  * @brief 将接收帧写入软件队列
- * @details 队列满时丢最旧一帧腾位(丢旧保新, 保证最新报文不丢), 计入 rx_drop_count。
+ * @details 队列满时丢弃新帧，读指针只由任务上下文推进。
  * @param self  CAN0 实例对象
  * @param frame 待入队的接收帧
  */
 static void can_rx_store(hal_can_t *self, const hal_can_frame_t *frame)
 {
-    if (lwrb_get_free(&s_rx_rb) < (lwrb_sz_t)sizeof(*frame)) {
-        (void)lwrb_skip(&s_rx_rb, (lwrb_sz_t)sizeof(*frame));
-        self->diag.rx_drop_count++;
-    }
-    if (lwrb_write(&s_rx_rb, frame, (lwrb_sz_t)sizeof(*frame)) == (lwrb_sz_t)sizeof(*frame)) {
+    if (lwrb_write_ex(&s_rx_rb, frame, (lwrb_sz_t)sizeof(*frame),
+                      NULL, LWRB_FLAG_WRITE_ALL) != 0U) {
         self->diag.rx_count++;
     } else {
         self->diag.rx_drop_count++;
@@ -259,6 +260,8 @@ static hal_status_t can_init(hal_can_t *self)
     /* 重置运行时状态(注意: 不清 obj/ops 冻结成员) */
     self->started  = 0U;
     self->tx_round = 0U;
+    s_tx_pending = 0U;
+    s_recovery = CAN_RECOVERY_IDLE;
     (void)memset(&self->diag, 0, sizeof(self->diag));
     (void)memset(s_rx_cb, 0, sizeof(s_rx_cb));
     (void)lwrb_init(&s_rx_rb, s_rx_storage, sizeof(s_rx_storage));
@@ -270,12 +273,7 @@ static hal_status_t can_init(hal_can_t *self)
     /* can_enable_clock 已删(2026-09-14 实测): 提前解锁开门致 SDK 二次解锁死循环,
      * 回归 demo 路径 —— PCC 解锁与 CFG/OP 门开启全部交给 SDK(详见上方说明块) */
 
-    /* 控制器配置: 经典 CAN, 8 字节 MB
-     * ⚠ demo 对齐(2026-09-14): 字段集与 FlexCanDemo_Init 完全一致 ——
-     * demo 只显式设置 clkSrc/fdEnable/fdISOEnable/enhancefifoEnable/
-     * msgBufDataLenSel/individualMaskEnable 六项 + msgNum/msgCfg + 位时序,
-     * 其余(loopback/busoffInt/errorInt/warningInt)一律取 GetDefaultCfg 默认
-     * (全 0)。此前 hal 显式开 busoffInt/errorInt 是 demo 没有的差异, 已删除。 */
+    /* 经典 CAN 使用 8 字节邮箱，仅启用 Bus-Off 错误中断。 */
     FlexCanDrv_GetDefaultCfg(&cfg);
     cfg.clkSrc               = FLEXCANDRV_CLKSRC_CHICLK;
     cfg.fdEnable             = false;
@@ -283,6 +281,7 @@ static hal_status_t can_init(hal_can_t *self)
     cfg.enhancefifoEnable    = false;
     cfg.msgBufDataLenSel     = FLEXCANDRV_MB_SIZE_BYTE_8;
     cfg.individualMaskEnable = true;
+    cfg.busoffIntEnable       = true;
     /* 官方模式(FlexCanDemo_Init): 先构造 msgCfg 表再 Configure。
      * Configure 内部 for(j = msgCfg[i].msgBufId; ...) 直接解引用 msgCfg,
      * 传 NULL 会读到垃圾 msgBufId/msgBufLen -> MB 越界写 -> 卡死在 Configure。 */
@@ -312,7 +311,7 @@ static hal_status_t can_deinit(hal_can_t *self)
     if (self->initialized == 0U) {
         return HAL_OK;
     }
-    /* 6 组 ORed MB 中断全部关闭(与 start 对应; 错误中断对齐期未开) */
+    hal_irq_disable((uint16_t)CAN0_ORed_IRQn);
     hal_irq_disable((uint16_t)CAN0_ORed_0_15_MB_IRQn);
     hal_irq_disable((uint16_t)CAN0_ORed_16_31_MB_IRQn);
     hal_irq_disable((uint16_t)CAN0_ORed_32_47_MB_IRQn);
@@ -343,9 +342,14 @@ static hal_status_t can_start(hal_can_t *self)
     if (self->initialized == 0U) {
         return HAL_ERR_NOT_INIT;
     }
-    FlexCanDrv_Start(&s_drv);
-    /* demo 未使能 CAN0_ORed(错误)中断, 且 busoffInt/errorInt 取默认关闭
-     * —— 此处保持一致, 错误/busoff 恢复功能在对齐验证期停用 */
+    if (self->started != 0U) {
+        return HAL_OK;
+    }
+    if (s_recovery == CAN_RECOVERY_IDLE) {
+        FlexCanDrv_Start(&s_drv);
+    }
+    hal_irq_clear_pending((uint16_t)CAN0_ORed_IRQn);
+    hal_irq_enable((uint16_t)CAN0_ORed_IRQn);
     for (i = 0U; i < 6U; i++) {
         hal_irq_clear_pending(s_mb_irqs[i]);
         hal_irq_enable(s_mb_irqs[i]);
@@ -368,6 +372,7 @@ static hal_status_t can_stop(hal_can_t *self)
     if (self->initialized == 0U) {
         return HAL_ERR_NOT_INIT;
     }
+    hal_irq_disable((uint16_t)CAN0_ORed_IRQn);
     for (i = 0U; i < 6U; i++) {
         hal_irq_disable(s_mb_irqs[i]);
     }
@@ -375,47 +380,62 @@ static hal_status_t can_stop(hal_can_t *self)
     return HAL_OK;
 }
 
-/**
- * @brief  非阻塞发送一帧(N 个 TX MB 轮换, demo 对齐后最多 4 缓冲)
- * @param[in] self  CAN0 实例对象
- * @param[in] frame 待发帧(id/id_type/dlc/data)
- * @return @ref hal_status_t
- * @retval HAL_ERR_PARAM     帧参数非法
- * @retval HAL_ERR_NOT_READY 未 start
- * @note   TX MB 不开完成中断, 复用邮箱前由本函数清除其完成标志(IFLAG)
- */
+/* 发送与轮询由同一个任务调用，TX 邮箱不启用中断。 */
+static void can_complete_tx(hal_can_t *self)
+{
+    uint8_t slot;
+
+    for (slot = 0U; slot < s_tx_mb_num; slot++) {
+        uint32_t bit = 1UL << slot;
+        uint8_t mb = (uint8_t)(s_tx_mb0 + slot);
+
+        if (((s_tx_pending & bit) != 0U) &&
+            (FlexCanDrv_GetMsgObjFlag(&s_drv, mb) != 0U)) {
+            FlexCanDrv_ClearMsgObjFlag(&s_drv, mb);
+            s_tx_pending &= ~bit;
+            self->diag.tx_done_count++;
+        }
+    }
+}
+
 static hal_status_t can_send(hal_can_t *self, const hal_can_frame_t *frame)
 {
-    /* memset 兜底: CfgMsgObj/SetTxMsg 只读部分字段, 其余字段不给栈垃圾进邮箱 */
     FlexCanDrv_MsgObjType msg_obj;
     FlexCanDrv_MsgCfgType mb_cfg;
-    (void)memset(&msg_obj, 0, sizeof(msg_obj));
-    (void)memset(&mb_cfg, 0, sizeof(mb_cfg));
+    uint8_t slot;
+    uint8_t offset;
     uint8_t mb;
 
     if ((frame == NULL) || (frame->dlc > HAL_CAN_MAX_DLC) ||
-        (frame->id > HAL_CAN_ID_MAX_EXT)) {
+        ((frame->id_type != HAL_CAN_ID_STD) && (frame->id_type != HAL_CAN_ID_EXT)) ||
+        (frame->id > ((frame->id_type == HAL_CAN_ID_STD) ? HAL_CAN_ID_MAX_STD : HAL_CAN_ID_MAX_EXT))) {
         return HAL_ERR_PARAM;
     }
     if (self->started == 0U) {
         return HAL_ERR_NOT_READY;
     }
-
-    /* TX 邮箱选择: N 缓冲轮换(tx_round 循环递增, 取模落位; 1~4 通用) */
-    mb = (uint8_t)(s_tx_mb0 + (self->tx_round % s_tx_mb_num));
-    /* GetMsgObjFlag 语义是"上一帧收/发已完成"(SDK 约定置位后需手动清除),
-       并非邮箱忙; TX MB 不开完成中断无人清标志, 复用前先清保证可连续发送 */
-    if (FlexCanDrv_GetMsgObjFlag(&s_drv, mb) != 0U) {
-        FlexCanDrv_ClearMsgObjFlag(&s_drv, mb);
+    if (s_recovery != CAN_RECOVERY_IDLE) {
+        return HAL_ERR_CAN_BUS_OFF;
     }
 
-    /* SDK SetTxMsg 只按邮箱当前 DLC 搬数据, TransmitMsg 只置 TX_REQUEST,
-       两者都不写 ID/DLC —— 发送前必须 CfgMsgObj 刷新本帧 ID/DLC 进邮箱,
-       否则帧以 Configure 时 msgCfg 预置值发出(此前 dlc 恒为 8 的根因) */
+    can_complete_tx(self);
+    for (offset = 0U; offset < s_tx_mb_num; offset++) {
+        slot = (uint8_t)((self->tx_round + offset) % s_tx_mb_num);
+        if ((s_tx_pending & (1UL << slot)) == 0U) {
+            break;
+        }
+    }
+    if (offset == s_tx_mb_num) {
+        self->diag.tx_busy_count++;
+        return HAL_ERR_BUSY;
+    }
+
+    mb = (uint8_t)(s_tx_mb0 + slot);
+    /* SetTxMsg 只复制数据，ID、IDE 和 DLC 由 CfgMsgObj 写入。 */
     (void)memset(&mb_cfg, 0, sizeof(mb_cfg));
     mb_cfg.msgBufId   = mb;
     mb_cfg.msgId      = frame->id;
-    mb_cfg.isExtMsgId = (frame->id > HAL_CAN_ID_MAX_STD) ? true : false;
+    mb_cfg.isExtMsgId = (frame->id_type == HAL_CAN_ID_EXT);
     mb_cfg.msgType    = FLEXCANDRV_MSGTYPE_TX;
     mb_cfg.dlc        = frame->dlc;
     FlexCanDrv_CfgMsgObj(&s_drv, &mb_cfg, mb);
@@ -426,76 +446,76 @@ static hal_status_t can_send(hal_can_t *self, const hal_can_frame_t *frame)
     (void)memcpy(msg_obj.data, frame->data, frame->dlc);
 
     FlexCanDrv_SetTxMsg(&s_drv, &msg_obj);
-    FlexCanDrv_TransmitMsg(&s_drv, &msg_obj);
-
-    /* 发送完成同步确认(官方 GetMsgObjFlag 语义: 置位 = 帧已发出且收到 ACK):
-     * 500k/8B 一帧约 0.26ms, spin 上限给足仲裁/重传余量; 超时(无人 ACK/
-     * 位时序失配)不报错 —— diag 的 tx 与 tx_done 差值即可暴露"受理≠上总线" */
-    {
-        uint32_t spin = HAL_CAN_TX_DONE_SPIN_MAX;
-
-        while ((FlexCanDrv_GetMsgObjFlag(&s_drv, mb) == 0U) && (spin != 0U)) {
-            spin--;
-        }
-        if (spin != 0U) {
-            FlexCanDrv_ClearMsgObjFlag(&s_drv, mb);   /* 已确认完成, 清标志复用邮箱 */
-            self->diag.tx_done_count++;
-        } else {
-            can_snap_regs(self);   /* 超时现场快照: MCR/CTRL1/ECR/ESR1/IFLAG1(根因证据) */
-        }
+    hal_irq_critical_enter();
+    if (s_recovery != CAN_RECOVERY_IDLE) {
+        hal_irq_critical_exit();
+        return HAL_ERR_CAN_BUS_OFF;
     }
-
-    self->tx_round++;   /* 游标循环递增, % s_tx_mb_num 完成轮换 */
+    s_tx_pending |= 1UL << slot;
+    FlexCanDrv_TransmitMsg(&s_drv, &msg_obj);
+    self->tx_round = (uint8_t)((slot + 1U) % s_tx_mb_num);
     self->diag.tx_count++;
     self->diag.last_error = HAL_OK;
+    hal_irq_critical_exit();
     return HAL_OK;
 }
 
-/**
- * @brief  主循环轮询: 把软件队列中的接收帧分发给业务回调
- * @param[in] self CAN0 实例对象
- * @details 无注册回调时清空队列(只计数不消费);
- *          回调在任务上下文执行(非中断), 符合异步回调统一契约。
- */
+static void can_recover_busoff(hal_can_t *self)
+{
+    FlexCanRegType *reg = s_drv.flexCanReg;
+    FlexCanDrv_ErrStatusType err;
+    uint8_t slot;
+
+    if (s_recovery == CAN_RECOVERY_FREEZE) {
+        if ((FlexCanReg_GetFreezeAck(reg) == 0U) ||
+            (FlexCanReg_GetNotReadyFlag(reg) == 0U)) {
+            return;
+        }
+
+        /* 冻结后回收已完成的邮箱，写 INACTIVE 取消其余旧请求。 */
+        can_complete_tx(self);
+        for (slot = 0U; slot < s_tx_mb_num; slot++) {
+            if ((s_tx_pending & (1UL << slot)) != 0U) {
+                uint8_t mb = (uint8_t)(s_tx_mb0 + slot);
+
+                FlexCanDrv_CfgMsgObj(&s_drv, &s_mb_cfg[mb], mb);
+                FlexCanDrv_ClearMsgObjFlag(&s_drv, mb);
+                self->diag.tx_cancel_count++;
+            }
+        }
+        s_tx_pending = 0U;
+        s_recovery = CAN_RECOVERY_WAIT_BUS;
+        /* SDK 的 Start 会原地等待。恢复由后续 poll 检查。 */
+        FlexCanReg_SetFreezeMode(reg, false);
+        FlexCanReg_SetHaltMode(reg, false);
+    } else if ((FlexCanReg_GetFreezeAck(reg) == 0U) &&
+               (FlexCanReg_GetNotReadyFlag(reg) == 0U)) {
+        FlexCanDrv_GetErrorStatusFlag(&s_drv, &err);
+        if (err.fltConfSts != FLEXCANDRV_FLTCONFSTS_BUSOFF) {
+            s_recovery = CAN_RECOVERY_IDLE;
+        }
+    }
+}
+
+/** @brief 在任务上下文回收发送邮箱并限量分发接收帧 */
 static void can_poll(hal_can_t *self)
 {
     hal_can_frame_t frame;
+    uint8_t remaining;
     uint8_t i;
-    uint8_t has_cb = 0U;
 
-    /* busoff 一次性恢复(官方 flexcan_busoff demo 模式): 错误 ISR 只置请求,
-     * 实际恢复在主循环上下文执行 —— abort 挂起的 TX 邮箱请求(busoff 后硬件
-     * 保留最后发送请求, 不 abort 则恢复后立即重发旧帧), 再按静态配置表
-     * CfgMsgObj 重新武装邮箱(官方注释: abort 后必须重配才能再发)。 */
-    if (s_busoff_recovery_req != 0U) {
-        FlexCanDrv_MsgObjType msg_obj;
-        uint8_t k;
-
-        for (k = 0U; k < s_tx_mb_num; k++) {
-            uint8_t tx_mb = (uint8_t)(s_tx_mb0 + k);
-            (void)memset(&msg_obj, 0, sizeof(msg_obj));
-            msg_obj.msgBufId = tx_mb;
-            (void)FlexCanDrv_AbortPendingTxMsg(&s_drv, &msg_obj);
-            (void)FlexCanDrv_CfgMsgObj(&s_drv, &s_mb_cfg[tx_mb], tx_mb);
-        }
-        s_busoff_recovery_req = 0U;
-    }
-
-    for (i = 0U; i < HAL_CAN_RX_CB_MAX; i++) {
-        if (s_rx_cb[i] != NULL) {
-            has_cb = 1U;
-            break;
-        }
-    }
-
-    if (has_cb == 0U) {
-        while (lwrb_read(&s_rx_rb, &frame, (lwrb_sz_t)sizeof(frame)) == (lwrb_sz_t)sizeof(frame)) {
-            self->diag.rx_drop_count++;
-        }
+    if (self->started == 0U) {
         return;
     }
-
-    while (lwrb_read(&s_rx_rb, &frame, (lwrb_sz_t)sizeof(frame)) == (lwrb_sz_t)sizeof(frame)) {
+    if (s_recovery == CAN_RECOVERY_IDLE) {
+        can_complete_tx(self);
+    } else {
+        can_recover_busoff(self);
+    }
+    for (remaining = HAL_CAN_RX_POLL_BUDGET; remaining != 0U; remaining--) {
+        if (lwrb_read(&s_rx_rb, &frame, (lwrb_sz_t)sizeof(frame)) != (lwrb_sz_t)sizeof(frame)) {
+            break;
+        }
         for (i = 0U; i < HAL_CAN_RX_CB_MAX; i++) {
             if (s_rx_cb[i] != NULL) {
                 s_rx_cb[i](self->obj.instance, &frame);
@@ -648,28 +668,25 @@ void CAN0_ORed_80_95_MB_Handler(void)
     can_rx_isr_collect();
 }
 
-/**
- * @brief CAN0 错误中断: 错误计数 + 位图记录 + 清标志
- * @note   勘误 DEVICE#1: 清除后不再回读确认(FlexCAN 错误标志为写 1 清除语义)。
- */
-void CAN0_ORed_IRQHandler(void)
+/** @brief CAN0 Bus-Off 中断，向量名与 SDK 启动文件一致 */
+void CAN0_ORed_Handler(void)
 {
     FlexCanDrv_ErrStatusType err;
     uint32_t err_status = 0U;
 
-    hal_can0.diag.error_count++;
-    (void)FlexCanDrv_GetErrorStatusFlag(&s_drv, &err);
-
-    /* busoff(官方 busoff demo 模式): 统计 + 置恢复请求(主循环 poll 一次性
-     * AbortPendingTxMsg+CfgMsgObj); 只清 BOFFINT, 其余标志保留现场供
-     * 'can reg' 读数定位。 */
-    if (err.fltConfSts == FLEXCANDRV_FLTCONFSTS_BUSOFF) {
-        hal_can0.diag.busoff_count++;
-        s_busoff_recovery_req = 1U;
-        (void)FlexCanDrv_ClearErrStatusFlag(&s_drv, FLEXCANDRV_ESR_STATUS_BOFFINT_MASK);
-    } else {
-        (void)FlexCanDrv_ClearErrStatusFlag(&s_drv, FLEXCANDRV_ERR_STATUS_MASK_ALL);
+    FlexCanDrv_GetErrorStatusFlag(&s_drv, &err);
+    if (err.busOffInt == 0U) {
+        return;
     }
+
+    hal_can0.diag.error_count++;
+    hal_can0.diag.busoff_count++;
+    can_snap_regs(&hal_can0);
+    s_recovery = CAN_RECOVERY_FREEZE;
+    /* SDK 的 Stop/Abort 会等待硬件，ISR 只发起冻结请求。 */
+    FlexCanReg_SetFreezeMode(s_drv.flexCanReg, true);
+    FlexCanReg_SetHaltMode(s_drv.flexCanReg, true);
+    FlexCanDrv_ClearErrStatusFlag(&s_drv, FLEXCANDRV_ESR_STATUS_BOFFINT_MASK);
 
     /* 汇总错误标志为位图(有错误位置 1) */
     if (err.bit1Err != 0U)   { err_status |= 0x0001U; }
@@ -681,7 +698,7 @@ void CAN0_ORed_IRQHandler(void)
     if (err.errOvr  != 0U)   { err_status |= 0x0040U; }
     hal_can0.diag.last_error_status = err_status;
     hal_can0.diag.last_error_event   = 1U;
-    hal_can0.diag.last_error         = HAL_ERR_HARDWARE;
+    hal_can0.diag.last_error         = HAL_ERR_CAN_BUS_OFF;
 }
 
 /* ================================================================
@@ -705,5 +722,5 @@ hal_can_t hal_can0 = {
     .initialized = 0U,
     .started     = 0U,
     .tx_round    = 0U,
-    .diag        = { 0U, 0U, 0U, 0U, 0U, 0U, 0U, 0U, 0U, HAL_OK },
+    .diag        = { .last_error = HAL_OK },
 };

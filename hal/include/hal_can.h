@@ -28,7 +28,7 @@
  * @section HAL_CAN_RX 接收机制
  *   - 硬件 RX 邮箱中断收到帧后先入 lwrb 软件队列(ISR 上下文)；
  *   - 主循环调用 poll() 出队并回调上层, 避免回调在中断里执行；
- *   - 队列满时采用"丢旧保新"策略, 丢弃最旧一帧。
+ *   - 队列满时丢弃新到帧，保留已入队的帧。
  *
  * @note    本头零 SDK 依赖；应用层/中间层只 include 本文件即可。
  * @warning 私有字段禁止外部直接读写, 统一通过 inline 包装或 get_diag 访问。
@@ -59,7 +59,7 @@ extern "C" {
 #define HAL_CAN_MAX_DLC        8U
 /** @brief 接收软件队列深度(单位:帧)
  *  @details 帧由 RX 中断（`can_rx_isr_collect`）直接入队，本队列即接收主缓冲；
- *           队列满时"丢最旧一帧"（丢旧保新），并计入 `diag.rx_drop_count`。
+ *           队列满时丢弃新到帧，并计入 `diag.rx_drop_count`。
  *  @note    **本值目前未经证据支持需要增大**：2026-09-17 刷写排障中曾假设
  *           "UDS 大块下载丢帧因队列过浅"，将其由 32 调到 128（≈32ms→128ms
  *           突发余量）后**现象完全未变**（同位置、同 NRC），故回退为 32。
@@ -131,18 +131,19 @@ typedef struct {
     uint32_t     rx_drop_count;     /**< 丢弃帧数(队列满/FIFO 溢出) */
     uint32_t     tx_count;          /**< 发送受理帧数(SDK 请求已提交, 不代表上总线) */
     uint32_t     tx_done_count;     /**< 发送完成帧数(总线发出且收到 ACK, 官方语义) */
-    uint32_t     tx_busy_count;     /**< 发送忙次数(双 MB 均被占用) */
+    uint32_t     tx_busy_count;     /**< 发送忙次数(所有 TX 邮箱均被占用) */
     uint32_t     busoff_count;      /**< 进入 bus-off 次数(错误 ISR 统计) */
     uint32_t     error_count;       /**< 错误事件次数 */
     uint32_t     last_error_event;  /**< 最近一次错误事件(1=发生过错误) */
     uint32_t     last_error_status; /**< 最近一次错误状态字(硬件位图) */
     hal_status_t last_error;        /**< 最近一次错误码(统一, 与 i2c/spi 对齐) */
-    uint32_t     mcr_snap;          /**< 寄存器快照: MCR 原始值(引擎死因判据, init 尾/发送超时各抓一次) */
+    uint32_t     mcr_snap;          /**< 寄存器快照: MCR 原始值(引擎死因判据, 初始化及 Bus-Off 时抓取) */
     uint32_t     ctrl1_snap;        /**< 寄存器快照: CTRL1 原始值(bit13=CLKSRC, 含位时序) */
     uint32_t     iflag1_snap;       /**< 寄存器快照: IFLAG1 原始值(MB 完成标志位图) */
     uint32_t     ecr_snap;          /**< 寄存器快照: ECR 原始值(bit7:0=TEC/bit15:8=REC 错误计数) */
     uint32_t     esr1_snap;         /**< 寄存器快照: ESR1 原始值(FLTCONF 状态 + 错误类型标志) */
     uint8_t      snap_valid;        /**< 快照有效标志(0=未抓取, 1=已抓取一次) */
+    uint32_t     tx_cancel_count;   /**< Bus-Off 恢复时取消的发送帧数 */
 } hal_can_diag_t;
 
 /** @brief 通道关键寄存器实时快照(原始值, 位域分解由 cmd 层 'can reg' 负责) */
@@ -184,7 +185,11 @@ typedef struct hal_can_ops {
     hal_status_t (*stop)(hal_can_t *self);
     /** @brief 非阻塞发送一帧
      *  @param frame 待发送帧, 不得为 NULL
-     *  @retval HAL_OK / @ref HAL_ERR_PARAM / @ref HAL_ERR_NOT_READY / @ref HAL_ERR_BUSY */
+     *  @note 与 poll 从同一任务调用。
+     *  @retval HAL_OK 帧已提交给硬件，完成数见诊断统计
+     *  @retval HAL_ERR_BUSY 所有 TX 邮箱均被占用
+     *  @retval HAL_ERR_CAN_BUS_OFF 正在恢复
+     *  @retval HAL_ERR_PARAM / @ref HAL_ERR_NOT_READY */
     hal_status_t (*send)(hal_can_t *self, const hal_can_frame_t *frame);
     /** @brief 主循环调用: 出队接收帧并分发回调 */
     void (*poll)(hal_can_t *self);

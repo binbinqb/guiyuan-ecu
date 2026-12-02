@@ -11,6 +11,14 @@ config FREERTOS
     bool "FreeRTOS"
 endchoice
 
+config BAREMETAL_IDLE_WFI
+    bool "Wait for interrupt between bare-metal runtime steps"
+    depends on BAREMETAL
+    default y
+    help
+      Disable for boards where active peripherals cannot reliably receive
+      while the CPU waits for an interrupt.
+
 config HEARTBEAT_MS
     int "EVB LED toggle interval (ms)"
     range 1 60000

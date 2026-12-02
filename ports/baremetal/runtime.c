@@ -1,3 +1,4 @@
+#include "autoconfig.h"
 #include "runtime.h"
 #include "hal_cpu.h"
 #include "hal_systick.h"
@@ -7,6 +8,8 @@ void runtime_run(runtime_step_fn step)
 {
     for (;;) {
         step(hal_systick_ms());
+#if defined(CONFIG_BAREMETAL_IDLE_WFI)
         cpu_wait_for_interrupt();
+#endif
     }
 }

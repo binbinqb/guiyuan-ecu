@@ -110,7 +110,7 @@ typedef enum {
     /* CAN：-200 */
     HAL_ERR_CAN_BUS_OFF      = -200, /**< CAN 总线关闭（致命，可自动恢复） */
     HAL_ERR_CAN_TX_FULL      = -201, /**< CAN 发送邮箱满 */
-    HAL_ERR_CAN_RX_OVERFLOW  = -202, /**< CAN 接收队列溢出（丢旧保新） */
+    HAL_ERR_CAN_RX_OVERFLOW  = -202, /**< CAN 接收队列溢出 */
 
     /* DFlash：-300 */
     HAL_ERR_DFLASH_ALIGN     = -300, /**< DFlash 地址/长度未对齐 */

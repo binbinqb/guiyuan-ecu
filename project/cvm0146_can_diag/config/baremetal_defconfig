@@ -1,2 +1,4 @@
 CONFIG_BAREMETAL=y
+# Keep the CPU active for reliable CAN0 reception on the CVM0146 EVB.
+CONFIG_BAREMETAL_IDLE_WFI=n
 CONFIG_HEARTBEAT_MS=500

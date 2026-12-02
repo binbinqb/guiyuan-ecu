@@ -288,8 +288,9 @@ static void can_cmd_send(int argc, char *argv[])
     int32_t         id, dlc;
     uint8_t         i;
     hal_can_frame_t f;
+    hal_status_t status;
 
-    if (argc < 6) {
+    if (argc < 5) {
         hal_sh_print("can send <ch> <id> <dlc> <d0..dn>  (id/data: hex)\r\n");
         return;
     }
@@ -325,13 +326,18 @@ static void can_cmd_send(int argc, char *argv[])
         f.data[i] = (uint8_t)b;
     }
 
-    if (hal_can_send_ch(idx, &f) == HAL_OK) {
-        hal_sh_print("can: send ch=%u id=0x%X %s dlc=%u OK\r\n",
+    status = hal_can_send_ch(idx, &f);
+    if (status == HAL_OK) {
+        hal_sh_print("can: send ch=%u id=0x%X %s dlc=%u QUEUED\r\n",
                      (unsigned int)idx, (unsigned int)f.id,
                      (f.id_type == HAL_CAN_ID_EXT) ? "ext" : "std",
                      (unsigned int)f.dlc);
+    } else if (status == HAL_ERR_BUSY) {
+        hal_sh_print("can: send BUSY\r\n");
+    } else if (status == HAL_ERR_CAN_BUS_OFF) {
+        hal_sh_print("can: send BUS OFF\r\n");
     } else {
-        hal_sh_print("can: send FAIL (not started / busy)\r\n");
+        hal_sh_print("can: send FAIL (%d)\r\n", (int)status);
     }
 }
 
@@ -391,9 +397,9 @@ static void can_cmd_diag(int argc, char *argv[])
                  (unsigned int)d.tx_done_count,
                  (unsigned int)d.rx_drop_count, (unsigned int)d.tx_busy_count,
                  (unsigned int)d.error_count, (unsigned int)d.busoff_count);
-    hal_sh_print("  last_err=%d err_event=%u err_status=0x%X\r\n",
+    hal_sh_print("  last_err=%d err_event=%u err_status=0x%X tx_cancel=%u\r\n",
                  (int)d.last_error, (unsigned int)d.last_error_event,
-                 (unsigned int)d.last_error_status);
+                 (unsigned int)d.last_error_status, (unsigned int)d.tx_cancel_count);
     if (d.snap_valid != 0U) {
         hal_sh_print("  snap: MCR=0x%08X CTRL1=0x%08X ECR=0x%08X ESR1=0x%08X IFLAG1=0x%08X\r\n",
                      (unsigned int)d.mcr_snap, (unsigned int)d.ctrl1_snap,
@@ -405,7 +411,7 @@ static void can_cmd_diag(int argc, char *argv[])
 }
 
 /**
- * @brief can reg <ch> — 关键寄存器实时值 + 位域分解 + 发送超时快照
+ * @brief can reg <ch> — 关键寄存器实时值 + 位域分解 + Bus-Off 快照
  * @param argc 参数个数
  * @param argv 参数数组
  * @details 位域与 CVM014x flexcan_reg.h 一致(注意与标准 NXP FlexCAN 不同:
@@ -436,8 +442,8 @@ static void can_cmd_reg(int argc, char *argv[])
     switch ((r.esr1 >> 4) & 3U) {
         case 0U:  flt_name = "ERR_ACTIVE"; break;
         case 1U:  flt_name = "ERR_PASSIVE"; break;
-        case 2U:  flt_name = "BUS_OFF"; break;
-        default:  flt_name = "RESERVED"; break;
+        case 2U:  /* fall through */
+        default:  flt_name = "BUS_OFF"; break;
     }
 
     hal_sh_print("can reg[%u] %s (FlexCAN%u):\r\n",
@@ -529,9 +535,9 @@ static void can_cmd_reg(int argc, char *argv[])
         }
     }
 
-    /* 快照段: init 尾抓一次(验证配置落位), send 超时再抓(覆盖为失败现场) */
+    /* 快照段: init 尾抓一次(验证配置落位), Bus-Off 时再抓(覆盖为失败现场) */
     if (d.snap_valid != 0U) {
-        hal_sh_print(" snap   (init/tx-timeout):\r\n");
+        hal_sh_print(" snap   (init/bus-off):\r\n");
         hal_sh_print("   MCR   =0x%08X  CTRL1=0x%08X  CLKSRC=%u\r\n",
                      (unsigned int)d.mcr_snap, (unsigned int)d.ctrl1_snap,
                      (unsigned int)((d.ctrl1_snap >> 13U) & 1U));
