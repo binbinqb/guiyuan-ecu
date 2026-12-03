@@ -253,6 +253,25 @@ hal_status_t hal_clock_get_freq(hal_clock_name_t name, uint32_t *freq);
  */
 const hal_clock_err_t *hal_clock_get_last_error(void);
 
+/* ── 低功耗用系统时钟切换 ──────────────────────────────────────
+ * 系统时钟树归 SystemInit，常规配置路径（cfg_clock 表）把 SYS 当只读。
+ * 下面两个接口是**唯一**允许改 SYS 源的入口，专供进入 STOP 前后使用：
+ * 切到 FIRC(48 MHz) 才能关掉 PLL，否则功耗降不下来。
+ *
+ * 风险提示：切换瞬间 APB 频率随之改变，串口等依赖 APB 的外设会短暂失步；
+ * 必须成对调用，且恢复后调用方需重建 SysTick 的 1 ms 重载值。 */
+
+/** @brief 把系统时钟切到 FIRC(48 MHz)
+ *  @retval HAL_OK 已切换
+ *  @retval HAL_ERR_HARDWARE SDK 拒绝该配置
+ *  @retval HAL_ERR_NOT_INIT 未初始化 */
+hal_status_t hal_clock_sys_to_firc(void);
+
+/** @brief 把系统时钟切回 PLL(120 MHz)
+ *  @retval HAL_OK 已恢复
+ *  @retval HAL_ERR_HARDWARE SDK 拒绝该配置 */
+hal_status_t hal_clock_sys_restore(void);
+
 #ifdef __cplusplus
 }
 #endif

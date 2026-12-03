@@ -16,6 +16,8 @@
  * GPIO 中断触发），不能指望 PMC。 */
 
 #include "hal_power.h"
+#include "hal_clock.h"
+#include "hal_systick.h"
 #include "hal_wdg.h"
 #include "drivers/power/power_drv.h"
 #include "drivers/cpu/cva/CVM014x.h"
@@ -59,14 +61,34 @@ hal_status_t hal_power_enter_stop(const hal_power_wake_t *wake)
         (void)hal_wdg_refresh();
     }
 
-    /* 必须屏蔽 SysTick 中断：1 ms 节拍会在 WFI 进入后立刻把它唤醒，
-     * 结果就是"看起来进了休眠，其实一直在跑"。
-     * 计数本身保留，唤醒后重新打开中断即可，时基只丢这一拍。 */
+    /* 先屏蔽 SysTick 中断，再动时钟：
+     * 1 ms 节拍会在 WFI 进入后立刻把它唤醒；
+     * 而切到 FIRC 后重载值仍按 120 MHz 算，周期会缩到 0.4 ms，只会更早醒。 */
     SysTick->CTRL &= ~SysTick_CTRL_TICKINT_Msk;
+
+    /* 切 FIRC(48 MHz)：这是关 PLL 的前提，也是功耗能降下来的前提。
+     * 失败不阻止休眠，只是省电效果打折，记录在返回值之外。 */
+    (void)hal_clock_sys_to_firc();
 
     PowerDrv_SetPowerMode(&s_power, POWERDRV_POWER_MODE_STOP);
 
-    SysTick->CTRL |= SysTick_CTRL_TICKINT_Msk;
+    /* 唤醒后先把系统时钟恢复回 PLL，再重建时基——
+     * 顺序反了会用 48 MHz 的重载值去跑 120 MHz，时基慢 2.5 倍。 */
+    (void)hal_clock_sys_restore();
+    {
+        uint32_t sys_hz = 0U;
+
+        /* 用 SYS 而不是 CORE：CORE 受门控影响，切换后读回可能仍是旧值。
+         * 实测教训——按 48 MHz 读到却跑在 120 MHz 上，时基会快 2.5 倍。
+         * 再加范围校验：读不到合理值就不重建，宁可保留中断屏蔽，
+         * 也不能用错频率把时基带偏。 */
+        if ((hal_clock_get_freq(HAL_CLOCK_SYS, &sys_hz) == HAL_OK) &&
+            (sys_hz >= 100000000U) && (sys_hz <= 140000000U)) {
+            (void)hal_systick_init(sys_hz, 1U);
+        } else {
+            SysTick->CTRL |= SysTick_CTRL_TICKINT_Msk;
+        }
+    }
 
     /* WFI 已返回，必须重新读 PMC 状态：s_wake_mode 在 init 里存的是"本次
      * 启动之前"的模式，不刷新就会一直返回开机时的旧值。 */

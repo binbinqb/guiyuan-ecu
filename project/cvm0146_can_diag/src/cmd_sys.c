@@ -87,8 +87,31 @@ static int cmd_sys(int argc, char *argv[])
                      (unsigned)s_wake_events);
         return 0;
     }
+    /* 时钟切换自检：切 FIRC → 读回 → 切回 PLL → 读回。
+     * 打印放在恢复之后，避免 APB 变化期间输出乱码。 */
+    if ((argc == 2) && (argv[1][0] == 'c')) {
+        uint32_t before = 0U;
+        uint32_t on_firc = 0U;
+        uint32_t after = 0U;
+        hal_status_t s1;
+        hal_status_t s2;
+
+        (void)hal_clock_get_freq(HAL_CLOCK_SYS, &before);
+        s1 = hal_clock_sys_to_firc();
+        if (s1 == HAL_OK) {
+            (void)hal_clock_get_freq(HAL_CLOCK_SYS, &on_firc);
+        }
+        s2 = hal_clock_sys_restore();
+        if (s2 == HAL_OK) {
+            (void)hal_clock_get_freq(HAL_CLOCK_SYS, &after);
+        }
+        hal_sh_print("sys: %u -> firc %u (st=%d) -> back %u (st=%d)\r\n",
+                     (unsigned)before, (unsigned)on_firc, (int)s1,
+                     (unsigned)after, (int)s2);
+        return 0;
+    }
     if (argc >= 2) {
-        hal_sh_print("usage: sys [t | b <ms> | s]\r\n");
+        hal_sh_print("usage: sys [t | b <ms> | s | c]\r\n");
         return 0;
     }
 

@@ -13,6 +13,7 @@
 
 #include "hal_clock.h"
 #include <stddef.h>
+#include <string.h>
 #include "drivers/clock/clock_drv.h"
 #include "drivers/cpu/cva/CVM014x.h"
 #include "drivers/cpu/startup/system_M014x.h"
@@ -617,4 +618,57 @@ hal_status_t hal_clock_get_freq(hal_clock_name_t name, uint32_t *freq)
 const hal_clock_err_t *hal_clock_get_last_error(void)
 {
     return &s_err;
+}
+
+/* ================================================================
+ * 低功耗用系统时钟切换
+ * ================================================================ */
+
+/** 配置 SYS 源并读回校验。div=1 表示不分频，mult 对非 PLL 源无意义。 */
+static bool sys_switch(ClockDrv_NamesType src, uint32_t expect_hz_min,
+                       uint32_t expect_hz_max)
+{
+    ClockDrv_ModuleClkConfigType cfg;
+    uint32_t f = 0U;
+
+    (void)memset(&cfg, 0, sizeof(cfg));
+    cfg.gating = true;
+    cfg.source = src;
+    cfg.div    = 1U;
+    cfg.mult   = 1U;
+
+    if (!ClockDrv_ConfigureClock(&s_clock, CLOCKDRV_SYS, &cfg)) {
+        return false;
+    }
+    /* 读回确认切到位：切不过去却返回成功，后面关 PLL 就会挂死 */
+    if (!ClockDrv_GetFreq(&s_clock, CLOCKDRV_SYS, &f)) {
+        return false;
+    }
+    return (f >= expect_hz_min) && (f <= expect_hz_max);
+}
+
+hal_status_t hal_clock_sys_to_firc(void)
+{
+    if (!s_inited) {
+        return HAL_ERR_NOT_INIT;
+    }
+    /* FIRC 标称 48 MHz，RC 有偏差，留 ±20% 容差 */
+    if (!sys_switch(CLOCKDRV_FIRC, 38000000U, 58000000U)) {
+        err_record(HAL_CLOCK_ERR_READBACK, HAL_CLOCK_SYS, 0U);
+        return HAL_ERR_HARDWARE;
+    }
+    return HAL_OK;
+}
+
+hal_status_t hal_clock_sys_restore(void)
+{
+    if (!s_inited) {
+        return HAL_ERR_NOT_INIT;
+    }
+    /* PLL 120 MHz，同样是宽容差：只要回到 PLL 域即可，精确值由后续查询确认 */
+    if (!sys_switch(CLOCKDRV_PLL, 100000000U, 140000000U)) {
+        err_record(HAL_CLOCK_ERR_READBACK, HAL_CLOCK_SYS, 0U);
+        return HAL_ERR_HARDWARE;
+    }
+    return HAL_OK;
 }
