@@ -15,6 +15,7 @@
 #include "hal_systick.h"
 #include "hal_timer.h"
 #include "hal_uart.h"
+#include "hal_wdg.h"
 #include "soc.h"
 
 bool board_init(void)
@@ -26,10 +27,17 @@ bool board_init(void)
         return false;
     }
 #endif
-    /* The standalone heartbeat runs before watchdog supervision is available. */
+    /* 看门狗所有权：启用 HAL WDG 时由它接管，否则沿用 bring-up 的关闭策略。
+     * 已启用且锁定的看门狗不允许被静默关闭，因此两条路径互斥。 */
+#if defined(CONFIG_WDG)
+    if (hal_wdg_init() != HAL_OK) {
+        return false;
+    }
+#else
     if (!soc_disable_watchdog()) {
         return false;
     }
+#endif
     /* 时钟树由 SystemInit 建立，这里只做只读自检和外设时钟门控。 */
     if (hal_clock_init() != HAL_OK || hal_clock_cfg_apply() != HAL_OK) {
         return false;

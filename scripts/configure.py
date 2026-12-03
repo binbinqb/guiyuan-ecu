@@ -122,7 +122,7 @@ def create_target(template, sdk, backend, config):
                                      BOARD / "board.c", SOC / "soc.c"])
     add_group(groups, "Board config", [BOARD / "cfg_irq.c", BOARD / "cfg_clock.c",
                                       BOARD / "cfg_gpio.c", BOARD / "cfg_uart.c",
-                                      BOARD / "cfg_can.c"])
+                                      BOARD / "cfg_can.c", BOARD / "cfg_wdg.c"])
     add_group(groups, "HAL", [
         ROOT / "hal/gpio/hal_gpio.c",
         ROOT / "hal/gpio/hal_gpio_cmd.c",
@@ -144,6 +144,7 @@ def create_target(template, sdk, backend, config):
         ROOT / "hal/can/hal_can0_cvm014x.c",
         ROOT / "hal/rst/hal_reset_cvm014x.c",
         ROOT / "hal/timer/hal_timer_cvm014x.c",
+        ROOT / "hal/wdg/hal_wdg_cvm014x.c",
         SOC / "cpu.c",
     ])
     # 时基实现按 Kconfig 条件编译，不按 Target 选源文件。

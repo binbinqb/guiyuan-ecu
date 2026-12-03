@@ -19,6 +19,15 @@ config BAREMETAL_IDLE_WFI
       Disable for boards where active peripherals cannot reliably receive
       while the CPU waits for an interrupt.
 
+config WDG
+    bool "Watchdog supervision by HAL"
+    default n
+    help
+      Start the hardware watchdog in board_init and refresh it from the
+      runtime step once the cycle has no missed period. When disabled the
+      board keeps the current behaviour of disabling the watchdog, which is
+      acceptable for bring-up only.
+
 config HEARTBEAT_MS
     int "EVB LED toggle interval (ms)"
     range 1 60000

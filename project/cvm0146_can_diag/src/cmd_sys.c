@@ -11,6 +11,7 @@
 #include "hal_irq.h"
 #include "hal_systick.h"
 #include "hal_timer.h"
+#include "hal_wdg.h"
 
 /* 由 main.c 维护。 */
 extern volatile uint32_t startup_error;
@@ -86,6 +87,17 @@ static int cmd_sys(int argc, char *argv[])
     hal_sh_print("irq group = %s (%u bit)\r\n",
                  hal_irq_prio_group_valid() ? "ok" : "OUT OF RANGE",
                  (unsigned)__NVIC_PRIO_BITS);
+    {
+        hal_wdg_status_t w;
+
+        if (hal_wdg_get_status(&w) == HAL_OK) {
+            hal_sh_print("wdg       = %s timeout=%u ms window=%u ms\r\n",
+                         w.enabled ? "running" : "stopped",
+                         (unsigned)w.timeout_ms, (unsigned)w.window_ms);
+        } else {
+            hal_sh_print("wdg       = not managed by HAL\r\n");
+        }
+    }
     hal_sh_print("heartbeat = %u ms\r\n", (unsigned)CONFIG_HEARTBEAT_MS);
     hal_sh_print("missed    = %u\r\n", (unsigned)missed_periods);
     hal_sh_print("start_err = %u\r\n", (unsigned)startup_error);
