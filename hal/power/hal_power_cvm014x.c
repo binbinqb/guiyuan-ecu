@@ -68,6 +68,15 @@ hal_status_t hal_power_enter_stop(const hal_power_wake_t *wake)
 
     SysTick->CTRL |= SysTick_CTRL_TICKINT_Msk;
 
+    /* WFI 已返回，必须重新读 PMC 状态：s_wake_mode 在 init 里存的是"本次
+     * 启动之前"的模式，不刷新就会一直返回开机时的旧值。 */
+    {
+        PowerDrvPowerModeType prev = PowerDrv_GetPreviousPmcMode(&s_power);
+
+        s_wake_mode = (prev == POWERDRV_POWER_MODE_STOP) ? HAL_POWER_MODE_STOP
+                                                         : HAL_POWER_MODE_RUN;
+    }
+
     /* 先保存唤醒源再清标志：清完就再也查不到是谁叫醒的，
      * Power Manager 需要它区分点火、CAN 与定时器。 */
     s_wake_source = PowerDrv_GetWakeupSource(&s_power);
