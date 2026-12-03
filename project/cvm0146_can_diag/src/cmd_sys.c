@@ -70,6 +70,27 @@ static int cmd_sys(int argc, char *argv[])
                      (unsigned)busy_ms, (unsigned)(time_now_ms() - t0));
         return 0;
     }
+    if ((argc == 2) && (strcmp(argv[1], "p") == 0)) {
+#if defined(CONFIG_BAREMETAL)
+        const hal_power_wake_t wake = {
+            .wake_on_can0 = true,
+            .can0_std_id = 0x321U,
+            .lpit_timeout_ms = 1500U,
+        };
+        hal_status_t st;
+
+        if (hal_gpio_read(&gpio_CAN0_STB) != 0) {
+            hal_sh_print("stop: CAN0 transceiver must be in normal mode\r\n");
+            return 0;
+        }
+        hal_sh_print("entering STOP, CAN0 std=0x321, LPIT=1500 ms\r\n");
+        st = hal_power_enter_stop(&wake);
+        hal_sh_print("STOP st=%d src=%s\r\n", (int)st, hal_power_last_wake_source_str());
+#else
+        hal_sh_print("STOP requires bare-metal runtime\r\n");
+#endif
+        return 0;
+    }
     if (((argc == 2) || (argc == 3)) && (strcmp(argv[1], "s") == 0)) {
 #if defined(CONFIG_BAREMETAL)
         hal_power_wake_t wake = {0};
@@ -142,7 +163,7 @@ static int cmd_sys(int argc, char *argv[])
         return 0;
     }
     if (argc >= 2) {
-        hal_sh_print("usage: sys [t | b <ms> | s [ms] | c]\r\n");
+        hal_sh_print("usage: sys [t | b <ms> | s [ms] | p | c]\r\n");
         return 0;
     }
 

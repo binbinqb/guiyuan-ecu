@@ -23,7 +23,8 @@ typedef enum {
 /** 唤醒条件。至少选择一个已经支持的唤醒源。 */
 typedef struct {
     bool wake_on_pin;   /**< 管脚中断唤醒(需相应端口已配置中断) */
-    bool wake_on_can0;  /**< CAN0 PNET 请求，当前返回 HAL_ERR_NOT_SUPPORTED */
+    bool wake_on_can0;  /**< CAN0 PNET，配合 LPIT 超时使用 */
+    uint16_t can0_std_id; /**< 标准数据帧完整 ID */
     uint32_t lpit_timeout_ms; /**< LPIT 单次唤醒，0 禁用，最大 10000 ms */
     bool (*event_pending)(void); /**< 本轮唤醒事件已由 ISR 锁存；关中断调用，不得阻塞 */
 } hal_power_wake_t;

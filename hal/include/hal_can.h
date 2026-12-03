@@ -239,6 +239,10 @@ struct hal_can {
 
 /** @brief CAN0 实例(FlexCAN0, 外部 CAN3 总线: 组合开关/诊断/NM) */
 extern hal_can_t hal_can0;
+
+/* CVM014x STOP handoff. Call only with IRQs masked and clocks available. */
+hal_status_t hal_can0_pnet_arm(uint16_t std_id);
+hal_status_t hal_can0_pnet_disarm(bool *matched);
 /** @brief CAN1 实例(FlexCAN1, 外部 CAN1 总线: 车身/J1939) */
 extern hal_can_t hal_can1;
 /** @brief CAN2 实例(FlexCAN2, 预留) */

@@ -817,3 +817,86 @@ hal_can_t hal_can0 = {
     .tx_round    = 0U,
     .diag        = { .last_error = HAL_OK },
 };
+
+/* CVM014x RM §45.5.6, §45.8.31–36. SDK has no PN filter/flag API. */
+#define CAN_PN_WUMF             (1UL << 16U)
+#define CAN_PN_WTOF             (1UL << 17U)
+#define CAN_PN_MATCH_ONCE       (1UL << 8U)
+#define CAN_PN_STD_ID_SHIFT     18U
+#define CAN_PN_STD_ID_MASK      0x7FFU
+#define CAN_PN_IDE_RTR_MASK     (3UL << 29U)
+
+static bool can_pnet_freeze(FlexCanRegType *reg, bool freeze)
+{
+    uint32_t wait = CAN_FREEZE_WAIT_MAX;
+
+    FlexCanReg_SetFreezeMode(reg, freeze);
+    FlexCanReg_SetHaltMode(reg, freeze);
+    while (wait-- != 0U) {
+        if ((FlexCanReg_GetFreezeAck(reg) != 0U) == freeze) {
+            return true;
+        }
+    }
+    return false;
+}
+
+hal_status_t hal_can0_pnet_arm(uint16_t std_id)
+{
+    FlexCanRegType *reg = s_drv.flexCanReg;
+
+    if ((hal_can0.started == 0U) || (hal_can0.initialized == 0U)) {
+        return HAL_ERR_NOT_READY;
+    }
+    if (std_id > CAN_PN_STD_ID_MASK) {
+        return HAL_ERR_PARAM;
+    }
+    if ((s_recovery != CAN_RECOVERY_IDLE) || (FlexCanReg_GetBusoffIntFlag(reg) != 0U)) {
+        return HAL_ERR_CAN_BUS_OFF;
+    }
+    if (s_tx_pending != 0U) {
+        return HAL_ERR_BUSY;
+    }
+    if (!can_pnet_freeze(reg, true)) {
+        (void)can_pnet_freeze(reg, false);
+        return HAL_ERR_TIMEOUT;
+    }
+    FlexCanReg_SetMcrPneten(reg, 1U);
+    reg->FLT_ID1 = (uint32_t)std_id << CAN_PN_STD_ID_SHIFT;
+    reg->FLT_ID2_IDMASK = (CAN_PN_STD_ID_MASK << CAN_PN_STD_ID_SHIFT) | CAN_PN_IDE_RTR_MASK;
+    reg->WU_MTC = CAN_PN_WUMF | CAN_PN_WTOF;
+    reg->CTRL1_PN = CAN_PN_WUMF | CAN_PN_MATCH_ONCE;
+    hal_irq_clear_pending(CAN0_FrameWakeup_IRQn);
+    hal_irq_enable(CAN0_FrameWakeup_IRQn);
+    if (!can_pnet_freeze(reg, false)) {
+        bool ignored;
+
+        (void)hal_can0_pnet_disarm(&ignored);
+        return HAL_ERR_TIMEOUT;
+    }
+    return HAL_OK;
+}
+
+hal_status_t hal_can0_pnet_disarm(bool *matched)
+{
+    FlexCanRegType *reg = s_drv.flexCanReg;
+    uint32_t wait = CAN_FREEZE_WAIT_MAX;
+
+    *matched = false;
+    hal_irq_disable(CAN0_FrameWakeup_IRQn);
+    while ((FlexCanReg_GetLowPowerAck(reg) != 0U) && (wait > 0U)) {
+        wait--;
+    }
+    if (wait == 0U) {
+        return HAL_ERR_TIMEOUT;
+    }
+    *matched = (reg->WU_MTC & CAN_PN_WUMF) != 0U;
+    reg->CTRL1_PN &= ~CAN_PN_WUMF;
+    reg->WU_MTC = CAN_PN_WUMF | CAN_PN_WTOF;
+    hal_irq_clear_pending(CAN0_FrameWakeup_IRQn);
+    if (!can_pnet_freeze(reg, true)) {
+        (void)can_pnet_freeze(reg, false);
+        return HAL_ERR_TIMEOUT;
+    }
+    FlexCanReg_SetMcrPneten(reg, 0U);
+    return can_pnet_freeze(reg, false) ? HAL_OK : HAL_ERR_TIMEOUT;
+}
