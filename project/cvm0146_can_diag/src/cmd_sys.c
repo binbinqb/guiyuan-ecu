@@ -83,8 +83,9 @@ static int cmd_sys(int argc, char *argv[])
 
     hal_sh_print("uptime    = %u ms\r\n", (unsigned)time_now_ms());
     hal_sh_print("core/apb  = %u / %u Hz\r\n", (unsigned)core_hz, (unsigned)apb_hz);
-    hal_sh_print("irq group = %s\r\n",
-                 hal_irq_prio_group_valid() ? "ok" : "OUT OF RANGE");
+    hal_sh_print("irq group = %s (%u bit)\r\n",
+                 hal_irq_prio_group_valid() ? "ok" : "OUT OF RANGE",
+                 (unsigned)__NVIC_PRIO_BITS);
     hal_sh_print("heartbeat = %u ms\r\n", (unsigned)CONFIG_HEARTBEAT_MS);
     hal_sh_print("missed    = %u\r\n", (unsigned)missed_periods);
     hal_sh_print("start_err = %u\r\n", (unsigned)startup_error);

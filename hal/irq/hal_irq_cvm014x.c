@@ -26,12 +26,13 @@
 
 /* ── 局部定义 ─────────────────────────────────────────────── */
 
-/** @brief 优先级分组: 3 位全抢占 + 0 位子优先（AIRCR PRIGROUP 字段值 = 4）
- *  @warning PRIGROUP 的含意是"用作子优先级的位数"，合法上限为
- *           __NVIC_PRIO_BITS - 1。本芯片若确为 3 位实现，则 4 越界，
- *           需按手册核实后改为 0 并复核 cfg_irq 的 preempt 分配。
- *           是否越界由 hal_irq_prio_group_valid() 暴露，不做静默修正。 */
-#define HAL_IRQ_PRIO_GROUP   (4U)
+/** @brief 优先级分组：3 位抢占 + 1 位子优先
+ *  @details 依据用户手册 7.2.1：本芯片 NVIC 支持 16 级优先级，IPR 每个中断源
+ *           占 4 位。AIRCR.PRIGROUP 表示"子优先级位数 - 1"，4 位实现下合法
+ *           取值为 0~3；取 0 即 1 位子优先 + 3 位抢占（8 个抢占级），
+ *           足以区分 cfg_irq 中 0~5 的 preempt。
+ *           原值 4 越界，写入后硬件行为不确定。 */
+#define HAL_IRQ_PRIO_GROUP   (0U)
 
 #if defined(CONFIG_FREERTOS)
 /* 内核接管 SysTick 与 PendSV，两者必须是同一最低优先级，

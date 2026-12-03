@@ -103,8 +103,10 @@ def create_target(template, sdk, backend, config):
 
     # _USE_EXT_OSC_: 时钟树由 SDK 的 SystemInit 建立，需外部晶振分支才配置 PLL 到 120 MHz。
     # LWRB_DISABLE_ATOMIC: armclang 无 <stdatomic.h>，lwrb 退回单生产/单消费语义。
+    # __NVIC_PRIO_BITS=4: 用户手册 7.2.1 明确本芯片 16 级优先级、IPR 每源 4 位，
+    #   而设备头文件未定义该宏，CMSIS 会退回默认 3 位，导致优先级编码错位。
     define = arm.find("Cads/VariousControls/Define")
-    for macro in ("_USE_EXT_OSC_", "LWRB_DISABLE_ATOMIC"):
+    for macro in ("_USE_EXT_OSC_", "LWRB_DISABLE_ATOMIC", "__NVIC_PRIO_BITS=4"):
         if macro not in define.text:
             define.text = define.text.rstrip(",") + "," + macro
 
