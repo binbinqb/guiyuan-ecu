@@ -32,3 +32,10 @@ config HEARTBEAT_MS
     int "EVB LED toggle interval (ms)"
     range 1 60000
     default 500
+
+config CAN0_RX_FIFO
+    bool "Use CAN0 enhanced receive FIFO"
+    default n
+    help
+      Select enhanced hardware FIFO reception for CVM0146 CAN0.
+      The default uses dedicated receive mailboxes.

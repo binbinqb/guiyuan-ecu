@@ -28,6 +28,8 @@
 /* 硬件实例号 */
 #define CAN_INSTANCE    (0U)
 #define HAL_CAN_RX_POLL_BUDGET (8U)
+#define CAN_FIFO_IRQ_MASK (FLEXCANDRV_ENHANCERXFF_ISR_SRC_DAIE | FLEXCANDRV_ENHANCERXFF_ISR_SRC_OVFIE)
+#define CAN_MB_RX_OVERRUN (6UL << MESSAGE_BUFFER_CS_CODE_SHIFT)
 /* 邮箱布局(运行时由 can_build_mb_cfg 按 cfg 滤波表计算)
  * 约定: RX 占 MB[0 .. rx_n-1], TX 紧随其后占 MB[rx_n .. rx_n+tx_n-1]。
  * TX 号必须跟随 rx_n 而非写死, 否则 cfg 减少 RX 表项时 TX 会落到 msgNum 之外。
@@ -45,11 +47,12 @@
  * 铁律: 数组容量必须与 RX 上限联动 —— 改 cfg 滤波表项数, 先改这里。 */
 #define HAL_CAN0_RX_MB_MAX   (34U)   /**< RX 邮箱上限(= cfg 通道 0 滤波表项数上限) */
 #define HAL_CAN0_TX_MB_MAX   (4U)    /**< TX 邮箱上限(can_send N 缓冲轮换) */
+#define CAN_RECOVERY_TIMEOUT_MS (1000U)
 #define CAN_FREEZE_WAIT_MAX  (10000U) /**< 进 Freeze 的等待循环上限(SDK 原为无界) */
 #define CAN_MCR_MDIS         (1UL << 31) /**< MCR 模块禁用位 */
 #define HAL_CAN0_MB_TOTAL    (HAL_CAN0_RX_MB_MAX + HAL_CAN0_TX_MB_MAX) /**< MB 总数 */
 static uint8_t s_rx_mb_num = 8U;     /**< RX 邮箱总数(= 滤波表项数), 默认 8 */
-static uint8_t s_rx_is_ext[HAL_CAN0_RX_MB_MAX]; /**< 每个 RX MB 的帧类型(1=扩展帧), ISR 标记 id_type 用 */
+static bool s_fifo_enabled;
 static uint8_t s_tx_mb_num = 2U;     /**< 发送邮箱数(1 或 2), 默认 2 双缓冲 */
 static uint8_t s_tx_mb0    = 8U;     /**< 第 1 个发送邮箱号 = RX 总数 */
 static uint8_t s_tx_mb1    = 9U;     /**< 第 2 个发送邮箱号 = tx_mb0+1 */
@@ -85,14 +88,31 @@ typedef enum {
     CAN_RECOVERY_IDLE = 0,
     CAN_RECOVERY_FREEZE,
     CAN_RECOVERY_WAIT_BUS,
+    CAN_RECOVERY_FAILED,
 } can_recovery_state_t;
 
 static volatile can_recovery_state_t s_recovery;
+static volatile uint32_t s_recovery_started_ms;
 static uint32_t s_tx_pending;
 static uint16_t s_tx_handle[HAL_CAN0_TX_MB_MAX];  /* 各 TX 槽登记的句柄, 完成时回传 */
 static hal_can_tx_callback_t s_tx_cb;             /* 发送完成回调(NULL=不通知) */
 
 static void can_cancel_pending(hal_can_t *self, hal_status_t reason);
+static void can_complete_tx(hal_can_t *self);
+static bool can_set_freeze(FlexCanRegType *reg, bool freeze);
+static hal_status_t can_stop(hal_can_t *self);
+
+static void can_clear_tx_mailboxes(void)
+{
+    uint8_t slot;
+
+    for (slot = 0U; slot < s_tx_mb_num; slot++) {
+        uint8_t mb = (uint8_t)(s_tx_mb0 + slot);
+
+        FlexCanDrv_CfgMsgObj(&s_drv, &s_mb_cfg[mb], mb);
+        FlexCanDrv_ClearMsgObjFlag(&s_drv, mb);
+    }
+}
 
 /**
  * @brief  抓取关键寄存器快照存入 diag(引擎死因判据)
@@ -121,7 +141,7 @@ static void can_snap_regs(hal_can_t *self)
  *          msgBufId/msgBufLen 导致 MB 越界写/巨量循环, 表现为卡死)。
  *          滤波表第 i 项 = MB_i: msgId/isExtMsgId/individualMask 原样取自
  *          cfg 的 hal_can_mb_filter_t(适配层不做布局计算, 数据即配置);
- *          同时计算邮箱布局: s_rx_mb_num / s_rx_is_ext[] / s_tx_mb_num /
+ *          同时计算邮箱布局: s_rx_mb_num / s_tx_mb_num /
  *          s_tx_mb0 / s_tx_mb1, 供 ISR 遍历与 can_send 选邮箱使用。
  * @param[in]  self CAN 实例对象
  * @param[out] tbl  MB 配置表输出(调用方提供, 容量 >= 返回值)
@@ -142,32 +162,29 @@ static uint8_t can_build_mb_cfg(hal_can_t *self, FlexCanDrv_MsgCfgType *tbl)
     uint8_t i;
     FlexCanDrv_MsgCfgType *p;
 
-    /* RX 滤波表: cfg 配好的逐邮箱条目, 上限=HAL_CAN0_RX_MB_MAX(数组容量联动, 见
-     * 文件头九轮根因注释; 超出部分静默截断 —— 收不到的帧在 cfg 侧应显式可见) */
-    f    = mb->rx_filter;
-    rx_n = (mb->rx_filter_num > HAL_CAN0_RX_MB_MAX) ? HAL_CAN0_RX_MB_MAX
-                                                    : mb->rx_filter_num;
-    tx_n = (mb->tx_mb_num == 0U) ? 1U : ((mb->tx_mb_num > HAL_CAN0_TX_MB_MAX) ? HAL_CAN0_TX_MB_MAX
-                                                                              : mb->tx_mb_num);
+    f = mb->rx_filter;
+    rx_n = mb->rx_filter_num;
+    tx_n = mb->tx_mb_num;
 
-    s_rx_mb_num = rx_n;
+    s_fifo_enabled = mb->fifo_enable;
+    s_rx_mb_num = s_fifo_enabled ? 0U : rx_n;
     s_tx_mb_num = tx_n;
     s_tx_mb0    = rx_n;
     s_tx_mb1    = (uint8_t)(rx_n + ((tx_n > 1U) ? 1U : 0U));
 
     /* RX 邮箱段: 滤波表第 i 项原样落入 MB_i(id_type 决定 IDE 匹配) */
     for (i = 0U; i < rx_n; i++) {
-        s_rx_is_ext[i] = (f[i].id_type == HAL_CAN_ID_EXT) ? 1U : 0U;
         p = &tbl[i];
         (void)memset(p, 0, sizeof(*p));
         p->msgBufId       = i;
         p->msgBufLen      = 1U;     /* 单邮箱: 深度 1 */
         p->msgId          = f[i].id;
-        p->isExtMsgId     = (s_rx_is_ext[i] != 0U) ? true : false;
+        p->isExtMsgId     = (f[i].id_type == HAL_CAN_ID_EXT);
         p->intEnable      = true;   /* RX 需中断, ISR 收帧入软件队列 */
         p->msgType        = FLEXCANDRV_MSGTYPE_RX;
         p->dlc            = DLC_BYTE_8;
-        p->individualMask = f[i].mask;
+        p->individualMask = (!s_fifo_enabled && !p->isExtMsgId)
+                          ? f[i].mask << MESSAGE_BUFFER_ID_STD_ID_SHIFT : f[i].mask;
     }
 
     /* TX 邮箱: 紧随所有 RX 之后, 帧 ID 运行时填; 不开中断走轮询 */
@@ -249,19 +266,35 @@ static hal_status_t can_init(hal_can_t *self)
     if (self->initialized != 0U) {
         return HAL_OK;   /* 幂等 */
     }
+    FlexCanDrv_GetDefaultCfg(&cfg);
 
 
-    /* 前置校验: 宁可让 bring-up 早失败, 也不留"cfg 填了但不生效"的假配置。
-     * 1) FIFO 接收路径本适配层尚未实现, cfg 若置 true 直接报不支持;
-     * 2) RX 滤波表必须配好(逐邮箱 ID/掩码/帧类型), 空表无从收帧。 */
     {
-        const hal_can_mb_cfg_t *mb_chk = (self->mb_cfg != NULL) ? self->mb_cfg : &s_default_mb;
-        if (mb_chk->fifo_enable) {
-            return HAL_ERR_NOT_SUPPORTED;
-        }
-        if ((mb_chk->rx_filter == NULL) || (mb_chk->rx_filter_num == 0U)) {
+        const hal_can_mb_cfg_t *mb = (self->mb_cfg != NULL) ? self->mb_cfg : &s_default_mb;
+        uint8_t i;
+
+        if ((mb->rx_filter == NULL) || (mb->rx_filter_num == 0U) ||
+            (mb->rx_filter_num > HAL_CAN0_RX_MB_MAX) ||
+            (mb->tx_mb_num == 0U) || (mb->tx_mb_num > HAL_CAN0_TX_MB_MAX) ||
+            (mb->baudrate == 0U) || (mb->baudrate > 1000000U)) {
             return HAL_ERR_PARAM;
         }
+        for (i = 0U; i < mb->rx_filter_num; i++) {
+            const hal_can_mb_filter_t *filter = &mb->rx_filter[i];
+            uint32_t limit = (filter->id_type == HAL_CAN_ID_STD)
+                           ? HAL_CAN_ID_MAX_STD : HAL_CAN_ID_MAX_EXT;
+
+            if (((filter->id_type != HAL_CAN_ID_STD) && (filter->id_type != HAL_CAN_ID_EXT)) ||
+                (filter->id > limit) || (filter->mask > limit)) {
+                return HAL_ERR_PARAM;
+            }
+        }
+        bus_clk = can_bus_clock();
+        if (bus_clk == 0U) {
+            return HAL_ERR_HARDWARE;
+        }
+        FlexCanDrv_BitTimingCalc(&cfg.bitTiming, bus_clk, mb->baudrate,
+                                 7500U, 2500U, 0U);
     }
 
     /* 重置运行时状态(注意: 不清 obj/ops 冻结成员) */
@@ -281,12 +314,12 @@ static hal_status_t can_init(hal_can_t *self)
     /* can_enable_clock 已删(2026-09-14 实测): 提前解锁开门致 SDK 二次解锁死循环,
      * 回归 demo 路径 —— PCC 解锁与 CFG/OP 门开启全部交给 SDK(详见上方说明块) */
 
-    /* 经典 CAN 使用 8 字节邮箱，仅启用 Bus-Off 错误中断。 */
-    FlexCanDrv_GetDefaultCfg(&cfg);
+    /* 经典 CAN 使用 8 字节邮箱，错误中断只启用 Bus-Off。 */
     cfg.clkSrc               = FLEXCANDRV_CLKSRC_CHICLK;
     cfg.fdEnable             = false;
     cfg.fdISOEnable          = false;
-    cfg.enhancefifoEnable    = false;
+    cfg.enhancefifoEnable    = (self->mb_cfg != NULL) && self->mb_cfg->fifo_enable;
+    cfg.enhRxFFFilterSelection = FLEXCANDRV_ENHRXFF_FILTER_SELECT_MASK_FITLER;
     cfg.msgBufDataLenSel     = FLEXCANDRV_MB_SIZE_BYTE_8;
     cfg.individualMaskEnable = true;
     cfg.busoffIntEnable       = true;
@@ -295,12 +328,6 @@ static hal_status_t can_init(hal_can_t *self)
      * 传 NULL 会读到垃圾 msgBufId/msgBufLen -> MB 越界写 -> 卡死在 Configure。 */
     cfg.msgCfg = s_mb_cfg;
     cfg.msgNum = can_build_mb_cfg(self, s_mb_cfg);
-    {
-        const hal_can_mb_cfg_t *mb = (self->mb_cfg != NULL) ? self->mb_cfg : &s_default_mb;
-        bus_clk = can_bus_clock();
-        FlexCanDrv_BitTimingCalc(&cfg.bitTiming, bus_clk, mb->baudrate,
-                                 7500U, 2500U, 0U);
-    }
     (void)FlexCanDrv_Configure(&s_drv, &cfg);
 
     /* 手册定案(2026-09-11 表 45-31/45.5.1.1): CTRL1(含 CLKSRC bit13)不被 SOFTRST
@@ -311,7 +338,8 @@ static hal_status_t can_init(hal_can_t *self)
 
     /* Configure 返回 void，只能按落位后的 MDIS 判断模块是否真的使能；
      * 仍为 1 说明时钟门或解锁未成功，配置没有生效。 */
-    if ((self->diag.mcr_snap & CAN_MCR_MDIS) != 0U) {
+    if (((self->diag.mcr_snap & CAN_MCR_MDIS) != 0U) ||
+        ((FlexCanReg_GetEnhanceRxFifoEnable(s_drv.flexCanReg) != 0U) != s_fifo_enabled)) {
         return HAL_ERR_HARDWARE;
     }
 
@@ -325,17 +353,14 @@ static hal_status_t can_deinit(hal_can_t *self)
     if (self->initialized == 0U) {
         return HAL_OK;
     }
-    hal_irq_disable((uint16_t)CAN0_ORed_IRQn);
-    hal_irq_disable((uint16_t)CAN0_ORed_0_15_MB_IRQn);
-    hal_irq_disable((uint16_t)CAN0_ORed_16_31_MB_IRQn);
-    hal_irq_disable((uint16_t)CAN0_ORed_32_47_MB_IRQn);
-    hal_irq_disable((uint16_t)CAN0_ORed_48_63_MB_IRQn);
-    hal_irq_disable((uint16_t)CAN0_ORed_64_79_MB_IRQn);
-    hal_irq_disable((uint16_t)CAN0_ORed_80_95_MB_IRQn);
-    /* 收尾在途事务：反初始化同样不能让调用方等一个不会到来的确认。 */
-    can_cancel_pending(self, HAL_ERR_NOT_READY);
+    {
+        hal_status_t st = can_stop(self);
+
+        if (st != HAL_OK) {
+            return st;
+        }
+    }
     self->initialized = 0U;
-    self->started     = 0U;
     return HAL_OK;
 }
 
@@ -358,11 +383,15 @@ static hal_status_t can_start(hal_can_t *self)
     if (self->initialized == 0U) {
         return HAL_ERR_NOT_INIT;
     }
+    if (s_recovery != CAN_RECOVERY_IDLE) {
+        return HAL_ERR_CAN_BUS_OFF;
+    }
     if (self->started != 0U) {
         return HAL_OK;
     }
-    if (s_recovery == CAN_RECOVERY_IDLE) {
-        FlexCanDrv_Start(&s_drv);
+    if (!can_set_freeze(s_drv.flexCanReg, false)) {
+        (void)can_set_freeze(s_drv.flexCanReg, true);
+        return HAL_ERR_TIMEOUT;
     }
     hal_irq_clear_pending((uint16_t)CAN0_ORed_IRQn);
     hal_irq_enable((uint16_t)CAN0_ORed_IRQn);
@@ -371,6 +400,11 @@ static hal_status_t can_start(hal_can_t *self)
         hal_irq_enable(s_mb_irqs[i]);
     }
     self->started = 1U;
+    if (s_fifo_enabled) {
+        hal_irq_clear_pending(CAN0_ERxFIFO_IRQn);
+        FlexCanDrv_SetEnhanceRxFFIsr(&s_drv, CAN_FIFO_IRQ_MASK, true);
+        hal_irq_enable(CAN0_ERxFIFO_IRQn);
+    }
     return HAL_OK;
 }
 
@@ -385,7 +419,6 @@ static hal_status_t can_stop(hal_can_t *self)
     };
     FlexCanRegType *reg = s_drv.flexCanReg;
     uint8_t i;
-    uint32_t wait;
 
     if (self->initialized == 0U) {
         return HAL_ERR_NOT_INIT;
@@ -395,28 +428,25 @@ static hal_status_t can_stop(hal_can_t *self)
         hal_irq_disable(s_mb_irqs[i]);
     }
 
-    /* 真正停止通信：进 Freeze + HALT，硬件不再参与总线仲裁与应答。
-     * 保留 MB 与时序配置，再次 start() 时 SDK 的 Start 会清掉这两位。
-     * SDK 的等待是无界的，这里加计数上限，避免总线异常时卡死。 */
-    FlexCanReg_SetFreezeMode(reg, true);
-    FlexCanReg_SetHaltMode(reg, true);
-    /* FRZACK=1 表示已进入 Freeze（见 flexcan_reg.h 的返回值说明）。
-     * 等的是"尚未进入"，SDK 原实现无界，这里加计数上限防总线异常卡死。 */
-    for (wait = 0U; (wait < CAN_FREEZE_WAIT_MAX) &&
-                    (FlexCanReg_GetFreezeAck(reg) == 0U); wait++) {
+    if (s_fifo_enabled) {
+        hal_irq_disable(CAN0_ERxFIFO_IRQn);
+        FlexCanDrv_SetEnhanceRxFFIsr(&s_drv, CAN_FIFO_IRQ_MASK, false);
     }
-
-    /* 无论是否真的冻结都要收尾在途事务：每个被受理的请求必须有且仅有一次确认，
-     * 否则 CanSM / ISO-TP 会一直等一个永远不会来的回调。 */
-    can_cancel_pending(self, HAL_ERR_NOT_READY);
-
     self->started = 0U;
-
-    /* 没进 Freeze 就不能宣称已停止：CanSM 与 Power Manager 依赖这个返回值
-     * 判断控制器是否真的离线。 */
-    if (FlexCanReg_GetFreezeAck(reg) == 0U) {
+    if (!can_set_freeze(reg, true)) {
+        s_recovery = CAN_RECOVERY_FAILED;
+        can_cancel_pending(self, HAL_ERR_TIMEOUT);
         return HAL_ERR_TIMEOUT;
     }
+    if (s_fifo_enabled) {
+        FlexCanReg_ClearEnhanceRxFifoContent(reg);
+        FlexCanDrv_ClearEnhanceRxFFIsrFlag(&s_drv, CAN_FIFO_IRQ_MASK);
+    }
+    can_complete_tx(self);
+    can_clear_tx_mailboxes();
+    can_cancel_pending(self, (s_recovery == CAN_RECOVERY_IDLE)
+                             ? HAL_ERR_NOT_READY : HAL_ERR_CAN_BUS_OFF);
+    s_recovery = CAN_RECOVERY_IDLE;
     return HAL_OK;
 }
 
@@ -494,11 +524,11 @@ static hal_status_t can_send(hal_can_t *self, const hal_can_frame_t *frame)
     if (self->started == 0U) {
         return HAL_ERR_NOT_READY;
     }
-    if (s_recovery != CAN_RECOVERY_IDLE) {
+    if ((s_recovery != CAN_RECOVERY_IDLE) ||
+        (FlexCanReg_GetBusoffIntFlag(s_drv.flexCanReg) != 0U)) {
         return HAL_ERR_CAN_BUS_OFF;
     }
 
-    can_complete_tx(self);
     for (offset = 0U; offset < s_tx_mb_num; offset++) {
         slot = (uint8_t)((self->tx_round + offset) % s_tx_mb_num);
         if ((s_tx_pending & (1UL << slot)) == 0U) {
@@ -527,7 +557,8 @@ static hal_status_t can_send(hal_can_t *self, const hal_can_frame_t *frame)
 
     FlexCanDrv_SetTxMsg(&s_drv, &msg_obj);
     hal_irq_critical_enter();
-    if (s_recovery != CAN_RECOVERY_IDLE) {
+    if ((s_recovery != CAN_RECOVERY_IDLE) ||
+        (FlexCanReg_GetBusoffIntFlag(s_drv.flexCanReg) != 0U)) {
         hal_irq_critical_exit();
         return HAL_ERR_CAN_BUS_OFF;
     }
@@ -545,7 +576,18 @@ static void can_recover_busoff(hal_can_t *self)
 {
     FlexCanRegType *reg = s_drv.flexCanReg;
     FlexCanDrv_ErrStatusType err;
-    uint8_t slot;
+    if (s_recovery == CAN_RECOVERY_FAILED) {
+        return;
+    }
+    if ((uint32_t)(time_now_ms() - s_recovery_started_ms) >= CAN_RECOVERY_TIMEOUT_MS) {
+        s_recovery = CAN_RECOVERY_FAILED;
+        FlexCanReg_SetFreezeMode(reg, true);
+        FlexCanReg_SetHaltMode(reg, true);
+        self->diag.last_error = HAL_ERR_TIMEOUT;
+        self->diag.recovery_timeout_count++;
+        can_cancel_pending(self, HAL_ERR_CAN_BUS_OFF);
+        return;
+    }
 
     if (s_recovery == CAN_RECOVERY_FREEZE) {
         if ((FlexCanReg_GetFreezeAck(reg) == 0U) ||
@@ -553,19 +595,9 @@ static void can_recover_busoff(hal_can_t *self)
             return;
         }
 
-        /* 冻结后回收已完成的邮箱，写 INACTIVE 取消其余旧请求。 */
         can_complete_tx(self);
-        for (slot = 0U; slot < s_tx_mb_num; slot++) {
-            if ((s_tx_pending & (1UL << slot)) != 0U) {
-                uint8_t mb = (uint8_t)(s_tx_mb0 + slot);
-
-                FlexCanDrv_CfgMsgObj(&s_drv, &s_mb_cfg[mb], mb);
-                FlexCanDrv_ClearMsgObjFlag(&s_drv, mb);
-            }
-        }
-        /* 邮箱复位后逐个通知。直接清 s_tx_pending 会让上层永远等不到终态，
-         * ISO-TP 尤其致命：它可能卡在某一帧的发送确认上。 */
-        can_cancel_pending(self, HAL_ERR_HARDWARE);
+        can_clear_tx_mailboxes();
+        can_cancel_pending(self, HAL_ERR_CAN_BUS_OFF);
         s_recovery = CAN_RECOVERY_WAIT_BUS;
         /* SDK 的 Start 会原地等待。恢复由后续 poll 检查。 */
         FlexCanReg_SetFreezeMode(reg, false);
@@ -637,7 +669,14 @@ static void can_get_diag(hal_can_t *self, hal_can_diag_t *diag)
     if (diag != NULL) {
         /* 临界区保护: 防 ISR 并发更新计数时快照撕裂 */
         hal_irq_critical_enter();
+        uint32_t pending = s_tx_pending;
+
         *diag = self->diag;
+        diag->tx_pending = 0U;
+        while (pending != 0U) {
+            diag->tx_pending++;
+            pending &= pending - 1U;
+        }
         hal_irq_critical_exit();
     }
 }
@@ -681,77 +720,100 @@ static void can_get_regs(hal_can_t *self, hal_can_regs_t *regs)
     }
 }
 
-/**
- * @brief CAN0 邮箱中断公共处理: 遍历全部 RX MB 收帧入软件队列
- * @details 每个 RX MB 的帧类型在 init 时由滤波表写入 s_rx_is_ext[](表项 id_type 声明),
- *          ISR 按该表标记 id_type, 不靠 ID 数值猜(更可靠)。
- *          6 组 ORed MB 中断(0_15/16_31/32_47/48_63/64_79/80_95)共用本函数
- *          (demo 对齐: 6 组中断全部使能)—— 各组 handler 都完整遍历 RX MB,
- *          标志未置位时 GetMsgObjFlag 直接跳过, 重复遍历无害。
- *          TX MB(34~37) intEnable=false 不进 IMASK, 其完成标志由 can_send
- *          轮询消费, 不会在中断里触发。
- * @note   ISR 纪律: 只清标志/搬数据/计数, 业务处理交给主循环 poll。
- */
-static void can_rx_isr_collect(void)
+/* SDK 读取 ID 和载荷，但不返回 IDE/RTR。通过 SDK 地址访问器读取 CS。 */
+static void can_store_rx(const FlexCanDrv_MsgObjType *msg, uint32_t cs)
 {
+    hal_can_frame_t frame = {0};
+
+    if ((cs & MESSAGE_BUFFER_CS_RTR_MASK) != 0U) {
+        return;
+    }
+    frame.id = msg->msgId;
+    frame.id_type = ((cs & MESSAGE_BUFFER_CS_IDE_MASK) != 0U) ? HAL_CAN_ID_EXT : HAL_CAN_ID_STD;
+    frame.dlc = (msg->dlc > HAL_CAN_MAX_DLC) ? HAL_CAN_MAX_DLC : msg->dlc;
+    (void)memcpy(frame.data, msg->data, frame.dlc);
+    frame.rx_hw_timestamp = (uint16_t)(cs & MESSAGE_BUFFER_CS_TS_MASK);
+    frame.timestamp_ms = time_now_ms();
+    can_rx_store(&hal_can0, &frame);
+}
+
+static void can_rx_isr_collect(uint8_t first, uint8_t end)
+{
+    volatile const uint32_t *mb = (volatile const uint32_t *)
+        FlexCanReg_GetMsgBufferStartAddr(s_drv.flexCanReg);
+    hal_irq_state_t irq = hal_irq_save();
     uint8_t i;
-    uint8_t rx_total = s_rx_mb_num;
 
-    for (i = 0U; i < rx_total; i++) {
+    for (i = first; (i < end) && (i < s_rx_mb_num); i++) {
         if (FlexCanDrv_GetMsgObjFlag(&s_drv, i) != 0U) {
-            FlexCanDrv_MsgObjType msg_obj;
+            FlexCanDrv_MsgObjType msg = {0};
+            uint32_t cs = mb[(uint32_t)i * 4U];
 
-            (void)memset(&msg_obj, 0, sizeof(msg_obj));
-            msg_obj.msgBufId = i;
-            FlexCanDrv_GetRxMsg(&s_drv, &msg_obj);
+            /* CS 加锁，SDK 读 TIMER 解锁。在解锁前清本帧 IFLAG。 */
             FlexCanDrv_ClearMsgObjFlag(&s_drv, i);
-
-            {
-                hal_can_frame_t frame;
-                frame.id = msg_obj.msgId;
-                frame.id_type = (s_rx_is_ext[i] != 0U) ? HAL_CAN_ID_EXT : HAL_CAN_ID_STD;
-                frame.dlc = (msg_obj.dlc > HAL_CAN_MAX_DLC)
-                          ? HAL_CAN_MAX_DLC : msg_obj.dlc;
-                (void)memcpy(frame.data, msg_obj.data, frame.dlc);
-                frame.tx_handle     = 0U;
-                /* 权威时间取 Core Time 快照。等 Timer 自由运行计数落地后，
-                 * 这里应改读原始计数，避免用周期更新的毫秒快照充当精确事件时刻。 */
-                frame.timestamp_ms  = time_now_ms();
-                can_rx_store(&hal_can0, &frame);
+            msg.msgBufId = i;
+            FlexCanDrv_GetRxMsg(&s_drv, &msg);
+            if ((cs & MESSAGE_BUFFER_CS_CODE_MASK) == CAN_MB_RX_OVERRUN) {
+                hal_can0.diag.rx_hw_overrun_count++;
             }
+            can_store_rx(&msg, cs);
         }
+    }
+    hal_irq_restore(irq);
+}
+
+void CAN0_ERxFIFO_Handler(void)
+{
+    uint8_t budget;
+
+    if (FlexCanDrv_GetEnhanceRxFFIsrFlag(&s_drv, FLEXCANDRV_ENHANCERXFF_ISR_SRC_OVFIE)) {
+        hal_can0.diag.rx_hw_overrun_count++;
+        FlexCanDrv_ClearEnhanceRxFFIsrFlag(&s_drv, FLEXCANDRV_ENHANCERXFF_ISR_SRC_OVFIE);
+    }
+    for (budget = HAL_CAN_RX_POLL_BUDGET; budget != 0U; budget--) {
+        FlexCanDrv_MsgObjType msg = {0};
+        volatile const uint32_t *head;
+        uint32_t cs;
+
+        if (FlexCanDrv_GetEnhanceRxFFIsEmpty(&s_drv)) {
+            break;
+        }
+        head = (volatile const uint32_t *)FlexCanReg_GetEnhRxFifoStartAddr(s_drv.flexCanReg);
+        cs = *head;
+        FlexCanDrv_GetEnhanceRxFifoMsg(&s_drv, &msg);
+        can_store_rx(&msg, cs);
     }
 }
 
 /* 6 组 ORed MB 中断入口(向量表名与启动文件一致, demo 同款全开) */
 void CAN0_ORed_0_15_MB_Handler(void)
 {
-    can_rx_isr_collect();
+    can_rx_isr_collect(0U, 16U);
 }
 
 void CAN0_ORed_16_31_MB_Handler(void)
 {
-    can_rx_isr_collect();
+    can_rx_isr_collect(16U, 32U);
 }
 
 void CAN0_ORed_32_47_MB_Handler(void)
 {
-    can_rx_isr_collect();
+    can_rx_isr_collect(32U, 48U);
 }
 
 void CAN0_ORed_48_63_MB_Handler(void)
 {
-    can_rx_isr_collect();
+    can_rx_isr_collect(48U, 64U);
 }
 
 void CAN0_ORed_64_79_MB_Handler(void)
 {
-    can_rx_isr_collect();
+    can_rx_isr_collect(64U, 80U);
 }
 
 void CAN0_ORed_80_95_MB_Handler(void)
 {
-    can_rx_isr_collect();
+    can_rx_isr_collect(80U, 96U);
 }
 
 /** @brief CAN0 Bus-Off 中断，向量名与 SDK 启动文件一致 */
@@ -768,6 +830,7 @@ void CAN0_ORed_Handler(void)
     hal_can0.diag.error_count++;
     hal_can0.diag.busoff_count++;
     can_snap_regs(&hal_can0);
+    s_recovery_started_ms = time_now_ms();
     s_recovery = CAN_RECOVERY_FREEZE;
     /* SDK 的 Stop/Abort 会等待硬件，ISR 只发起冻结请求。 */
     FlexCanReg_SetFreezeMode(s_drv.flexCanReg, true);
@@ -826,7 +889,7 @@ hal_can_t hal_can0 = {
 #define CAN_PN_STD_ID_MASK      0x7FFU
 #define CAN_PN_IDE_RTR_MASK     (3UL << 29U)
 
-static bool can_pnet_freeze(FlexCanRegType *reg, bool freeze)
+static bool can_set_freeze(FlexCanRegType *reg, bool freeze)
 {
     uint32_t wait = CAN_FREEZE_WAIT_MAX;
 
@@ -856,8 +919,8 @@ hal_status_t hal_can0_pnet_arm(uint16_t std_id)
     if (s_tx_pending != 0U) {
         return HAL_ERR_BUSY;
     }
-    if (!can_pnet_freeze(reg, true)) {
-        (void)can_pnet_freeze(reg, false);
+    if (!can_set_freeze(reg, true)) {
+        (void)can_set_freeze(reg, false);
         return HAL_ERR_TIMEOUT;
     }
     FlexCanReg_SetMcrPneten(reg, 1U);
@@ -867,7 +930,7 @@ hal_status_t hal_can0_pnet_arm(uint16_t std_id)
     reg->CTRL1_PN = CAN_PN_WUMF | CAN_PN_MATCH_ONCE;
     hal_irq_clear_pending(CAN0_FrameWakeup_IRQn);
     hal_irq_enable(CAN0_FrameWakeup_IRQn);
-    if (!can_pnet_freeze(reg, false)) {
+    if (!can_set_freeze(reg, false)) {
         bool ignored;
 
         (void)hal_can0_pnet_disarm(&ignored);
@@ -893,10 +956,10 @@ hal_status_t hal_can0_pnet_disarm(bool *matched)
     reg->CTRL1_PN &= ~CAN_PN_WUMF;
     reg->WU_MTC = CAN_PN_WUMF | CAN_PN_WTOF;
     hal_irq_clear_pending(CAN0_FrameWakeup_IRQn);
-    if (!can_pnet_freeze(reg, true)) {
-        (void)can_pnet_freeze(reg, false);
+    if (!can_set_freeze(reg, true)) {
+        (void)can_set_freeze(reg, false);
         return HAL_ERR_TIMEOUT;
     }
     FlexCanReg_SetMcrPneten(reg, 0U);
-    return can_pnet_freeze(reg, false) ? HAL_OK : HAL_ERR_TIMEOUT;
+    return can_set_freeze(reg, false) ? HAL_OK : HAL_ERR_TIMEOUT;
 }

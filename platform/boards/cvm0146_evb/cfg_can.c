@@ -9,6 +9,7 @@
  * mask=0 表示全收不过滤, 便于 bring-up 抓包。
  */
 
+#include "autoconfig.h"
 #include "cfg_can.h"
 
 /* CAN0 RX 滤波表: MB0~3 收标准帧, MB4~9 收 29 位扩展帧, 全部不过滤。 */
@@ -29,7 +30,11 @@ static const hal_can_mb_filter_t s_rx_can0[10U] = {
 static const hal_can_mb_cfg_t s_mb_can0 = {
     .rx_filter     = s_rx_can0,
     .rx_filter_num = 10U,
+#if defined(CONFIG_CAN0_RX_FIFO)
+    .fifo_enable   = true,
+#else
     .fifo_enable   = false,
+#endif
     .tx_mb_num     = 2U,
     .baudrate      = 500000U,
 };

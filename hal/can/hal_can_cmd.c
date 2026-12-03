@@ -423,6 +423,9 @@ static void can_cmd_diag(int argc, char *argv[])
     hal_sh_print("  last_err=%d err_event=%u err_status=0x%X tx_cancel=%u\r\n",
                  (int)d.last_error, (unsigned int)d.last_error_event,
                  (unsigned int)d.last_error_status, (unsigned int)d.tx_cancel_count);
+    hal_sh_print("  tx_pending=%u recovery_timeout=%u rx_hw_overrun=%u\r\n",
+                 (unsigned int)d.tx_pending, (unsigned int)d.recovery_timeout_count,
+                 (unsigned int)d.rx_hw_overrun_count);
     hal_sh_print("  last_tx_handle=%u result=%d\r\n",
                  (unsigned int)s_last_tx_handle, (int)s_last_tx_result);
     if (d.snap_valid != 0U) {

@@ -88,30 +88,21 @@ typedef struct {
     uint8_t           dlc;       /**< 数据长度(字节) */
     uint8_t           data[HAL_CAN_MAX_DLC]; /**< 数据载荷 */
     uint16_t          tx_handle;    /**< 发送时调用方填写, TX 完成回调原样带回; 0=不关心 */
+    uint16_t          rx_hw_timestamp; /**< 接收帧的 FlexCAN 原始 16 位计数 */
     uint32_t          timestamp_ms; /**< 接收时刻(ms), 收帧时由驱动填写; 发送时忽略 */
 } hal_can_frame_t;
 
-/**
- * @brief RX 邮箱滤波表项(每项 = 一个 RX 邮箱, 由 cfg_can 静态配置)
- * @details FlexCAN 收帧后按 RXIMR 掩码与本项预置 ID 比对: bit=1 要求该位匹配,
- *          bit=0 无关 —— mask=0 即全收不过滤(按 IDE 位自动匹配帧类型)。
- *          滤波表第 i 项分配给 MB_i(下标即邮箱号)。
- */
+/** @brief 接收滤波项，ID 与掩码按标准 11 位或扩展 29 位表示。 */
 typedef struct {
     uint32_t          id;      /**< 预置 ID(11 位或 29 位, 与 mask 配合过滤) */
-    uint32_t          mask;    /**< 验收掩码(RXIMR 语义: bit=1 必须匹配预置 ID, 0=全收不过滤) */
-    hal_can_id_type_t id_type; /**< 该邮箱接收的帧类型: 标准帧/扩展帧 */
+    uint32_t          mask;    /**< 验收掩码，bit=1 匹配预置 ID，0 匹配该帧类型的所有 ID */
+    hal_can_id_type_t id_type; /**< 接收帧类型 */
 } hal_can_mb_filter_t;
 
-/**
- * @brief 每通道 MB/FIFO 配置(数据驱动, 由 cfg_can 提供)
- * @details RX 滤波以"滤波表"为唯一事实源: cfg_can 配好逐邮箱的 ID/掩码/帧类型,
- *          适配层 init 时原样取用(表第 i 项 = MB_i, 不做布局计算);
- *          TX 邮箱号 = rx_filter_num 起(双缓冲轮换), 波特率随本结构一并下发。
- */
+/** @brief 接收模式、硬件过滤、发送邮箱数量与波特率。 */
 typedef struct {
-    const hal_can_mb_filter_t *rx_filter;   /**< RX 滤波表(第 i 项 = MB_i, 不得为 NULL) */
-    uint8_t  rx_filter_num;   /**< RX 滤波表项数 = RX 邮箱总数(1~14, 留 2 给 TX) */
+    const hal_can_mb_filter_t *rx_filter;   /**< RX 滤波表。邮箱模式下第 i 项对应 MB_i */
+    uint8_t  rx_filter_num;   /**< RX 滤波表项数，CVM0146 CAN0 为 1 至 34 */
     bool     fifo_enable;     /**< 是否用硬件 FIFO(替代 MB 接收) */
     uint8_t  tx_mb_num;       /**< 发送邮箱数(常规 2, 双缓冲) */
     uint32_t baudrate;        /**< 波特率(如 500000) */
@@ -132,12 +123,12 @@ typedef void (*hal_can_rx_callback_t)(uint8_t controller,
  * @param controller 硬件控制器实例号
  * @param tx_handle  发送时 hal_can_frame_t.tx_handle 的值, 原样带回
  * @param result     HAL_OK=已上总线; HAL_ERR_CAN_BUS_OFF=bus-off 取消;
- *                   HAL_ERR_NOT_READY=控制器停止时取消
+ *                   HAL_ERR_NOT_READY=停止时取消；HAL_ERR_TIMEOUT=停止超时
  * @details 契约: 每个被 send() 受理(HAL_OK)的请求, 有且仅有一次本回调 ——
  *          正常完成、bus-off 取消、stop 取消都算。上层据此推进 ISO-TP 连续帧,
  *          不必依赖 N_As 超时兜底。
- *          TX 邮箱未开中断, 完成由 poll()/send() 轮询检测, 故本回调运行在
- *          调用上下文而非中断, 可以安全地再次调用 hal_can_send()。
+ *          TX 邮箱未开中断，确认由 poll 或同步停止流程分发。
+ *          回调不得递归执行 poll 或直接改变控制器生命周期。
  */
 typedef void (*hal_can_tx_callback_t)(uint8_t controller, uint16_t tx_handle,
                                       hal_status_t result);
@@ -145,7 +136,7 @@ typedef void (*hal_can_tx_callback_t)(uint8_t controller, uint16_t tx_handle,
 /** @brief 通道诊断统计信息 */
 typedef struct {
     uint32_t     rx_count;          /**< 成功入队接收帧数 */
-    uint32_t     rx_drop_count;     /**< 丢弃帧数(队列满/FIFO 溢出) */
+    uint32_t     rx_drop_count;     /**< 软件 RX 队列满而丢弃的帧数 */
     uint32_t     tx_count;          /**< 发送受理帧数(SDK 请求已提交, 不代表上总线) */
     uint32_t     tx_done_count;     /**< 发送完成帧数(总线发出且收到 ACK, 官方语义) */
     uint32_t     tx_busy_count;     /**< 发送忙次数(所有 TX 邮箱均被占用) */
@@ -160,7 +151,10 @@ typedef struct {
     uint32_t     ecr_snap;          /**< 寄存器快照: ECR 原始值(bit7:0=TEC/bit15:8=REC 错误计数) */
     uint32_t     esr1_snap;         /**< 寄存器快照: ESR1 原始值(FLTCONF 状态 + 错误类型标志) */
     uint8_t      snap_valid;        /**< 快照有效标志(0=未抓取, 1=已抓取一次) */
-    uint32_t     tx_cancel_count;   /**< Bus-Off 恢复时取消的发送帧数 */
+    uint32_t     tx_cancel_count;   /**< 因停止或故障被取消的发送请求数 */
+    uint32_t     recovery_timeout_count; /**< Bus-Off 恢复超时次数 */
+    uint32_t     rx_hw_overrun_count; /**< 邮箱覆盖或 FIFO 溢出事件数 */
+    uint8_t      tx_pending;       /**< 已受理且尚未确认的发送请求数 */
 } hal_can_diag_t;
 
 /** @brief 通道关键寄存器实时快照(原始值, 位域分解由 cmd 层 'can reg' 负责) */
