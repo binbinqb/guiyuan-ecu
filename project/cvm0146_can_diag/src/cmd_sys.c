@@ -2,16 +2,19 @@
  * 这些状态只在本工程有意义，因此放在 project 下，不进 hal。 */
 
 #include "autoconfig.h"
+#include "cfg_gpio.h"
 #include "core_time.h"
 #include "hal_clock.h"
 #if defined(CONFIG_BAREMETAL)
 #include "hal_reset.h"
 #endif
+#include "hal_gpio.h"
 #include "hal_sh.h"
 #include "hal_irq.h"
 #include "hal_power.h"
 #include "hal_systick.h"
 #include "hal_wdg.h"
+#include <string.h>
 
 /* 由 main.c 维护。 */
 extern volatile uint32_t startup_error;
@@ -26,6 +29,15 @@ static uint32_t parse_u32(const char *s)
         s++;
     }
     return v;
+}
+
+/* 唤醒回调：只做计数，STOP 返回后由命令本身打印结果。 */
+static volatile uint32_t s_wake_events;
+
+static void stop_wake_cb(hal_gpio_handle_t pin)
+{
+    (void)pin;
+    s_wake_events++;
 }
 
 static int cmd_sys(int argc, char *argv[])
@@ -51,8 +63,32 @@ static int cmd_sys(int argc, char *argv[])
                      (unsigned)busy_ms, (unsigned)(time_now_ms() - t0));
         return 0;
     }
+    /* 进入 STOP，用 BTN1 下降沿作唤醒源。命令返回即表示已被唤醒。 */
+    if ((argc == 2) && (argv[1][0] == 's')) {
+        hal_power_wake_t wake;
+        hal_status_t st;
+
+        (void)memset(&wake, 0, sizeof(wake));
+        wake.wake_on_pin = true;
+
+        /* 唤醒源必须先在硬件上就绪，否则进 STOP 后无人能叫醒 */
+        if (hal_gpio_irq_config(&gpio_BTN1, HAL_GPIO_IRQ_FALLING, stop_wake_cb) != HAL_OK ||
+            hal_gpio_irq_enable(&gpio_BTN1) != HAL_OK) {
+            hal_sh_print("stop: cannot arm BTN1 wakeup\r\n");
+            return 0;
+        }
+
+        hal_sh_print("entering STOP, press S2 to wake...\r\n");
+        st = hal_power_enter_stop(&wake);
+        hal_sh_print("back from STOP (st=%d), wake=%s src=%s irq=%u\r\n",
+                     (int)st,
+                     (hal_power_last_wake_mode() == HAL_POWER_MODE_STOP) ? "STOP" : "RUN",
+                     hal_power_last_wake_source_str(),
+                     (unsigned)s_wake_events);
+        return 0;
+    }
     if (argc >= 2) {
-        hal_sh_print("usage: sys [t | b <ms>]\r\n");
+        hal_sh_print("usage: sys [t | b <ms> | s]\r\n");
         return 0;
     }
 

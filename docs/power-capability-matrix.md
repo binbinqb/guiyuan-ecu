@@ -89,4 +89,16 @@ WDG 在 STOP 下可用、且其超时中断可作同步唤醒源，SoC 能在休
 - STOP 唤醒到主循环恢复的时延
 - STOP 下 WDG 计数是否随 LPO 继续（表 33-1 只标"可用"，实际计数行为需实测）
 - 进 STOP 前关闭 PLL 是否影响已在途的 CAN 通信
-- LPIT 切换时钟源到 LPO128K 的实际精度与漂移
+
+## 7. 实测结论（2026-12-03）
+
+- **STOP 可正常进入并唤醒**：屏蔽 SysTick 中断后，`sys s` 会真正停住，按 S2 后返回，`GetPreviousPmcMode` 读回 STOP。未屏蔽时 WFI 被 1 ms 节拍立即唤醒，表现为"秒返回 + wake=RUN"。
+- **SDK 清 SLEEPDEEP 不等于 Sleep**：本芯片 STOP 由 PMC 接管，与 ARM 通用语义无关。此前"清 SLEEPDEEP 就是浅睡"的判断作废。
+- **STOP 的唤醒源不由 PMC 记录**：STOP 是同步中断唤醒，`GetWakeupSource` 返回 unknown 属预期。唤醒来源应从中断层获取。
+
+## 8. 仍待验证
+
+- 各模式实测电流（缺电流表，只能看现象不能看功耗）
+- STOP 唤醒到主循环恢复的时延
+- STOP 下 WDG 计数是否随 LPO 继续（`cfg_wdg.run_in_stop=false`，当前 STOP 期间应停止计数，需确认）
+- 进 STOP 前切 FIRC 的实际节电效果

@@ -1,12 +1,19 @@
 /* CVM014x 低功耗实现 —— 仅 STOP 模式。
  *
  * 进入序列由 SDK 的 PowerDrv_SetPowerMode 承担。HAL 层的职责是进入前的
- * 准入检查（唤醒源、看门狗）与唤醒后的事实报告。
+ * 准入检查与唤醒后的事实报告。
  *
- * 待核实（未解决前不宣称 STOP 已实现）：SDK 的 STOP 分支先清
- * SCB_SCR_SLEEPDEEP 再 WFI。按 ARM 语义 SLEEPDEEP=0 时 WFI 进入的是 Sleep
- * 而非 STOP，与手册所述 STOP 由 PMC 寄存器设置需对齐。见
- * docs/power-capability-matrix.md 第 6 节。 */
+ * 已实测（2026-12-03）：SDK 的 STOP 分支虽然清了 SCB_SCR_SLEEPDEEP，但 PMC
+ * 仍会记录 STOP 状态——唤醒后 GetPreviousPmcMode 返回 STOP。此前按 ARM 通用
+ * 语义判断"SLEEPDEEP=0 即为 Sleep"是错的，本芯片的 STOP 由 PMC 接管，
+ * 不以 SLEEPDEEP 为准。
+ *
+ * 关键前提：进 WFI 前必须屏蔽 SysTick 中断。1 ms 节拍会把 WFI 立刻唤醒，
+ * 表现为"函数秒返回、wake 显示 RUN"，看起来像没进休眠，实际是一直在跑。
+ *
+ * 唤醒源识别：STOP 靠同步中断唤醒，PMC 的 WKSRC 记录器不参与，因此
+ * last_wake_source 通常为 unknown。真正的唤醒来源应由中断层提供（如哪个
+ * GPIO 中断触发），不能指望 PMC。 */
 
 #include "hal_power.h"
 #include "hal_wdg.h"
@@ -52,7 +59,14 @@ hal_status_t hal_power_enter_stop(const hal_power_wake_t *wake)
         (void)hal_wdg_refresh();
     }
 
+    /* 必须屏蔽 SysTick 中断：1 ms 节拍会在 WFI 进入后立刻把它唤醒，
+     * 结果就是"看起来进了休眠，其实一直在跑"。
+     * 计数本身保留，唤醒后重新打开中断即可，时基只丢这一拍。 */
+    SysTick->CTRL &= ~SysTick_CTRL_TICKINT_Msk;
+
     PowerDrv_SetPowerMode(&s_power, POWERDRV_POWER_MODE_STOP);
+
+    SysTick->CTRL |= SysTick_CTRL_TICKINT_Msk;
 
     /* 先保存唤醒源再清标志：清完就再也查不到是谁叫醒的，
      * Power Manager 需要它区分点火、CAN 与定时器。 */
