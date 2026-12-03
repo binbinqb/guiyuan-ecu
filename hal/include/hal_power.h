@@ -43,4 +43,10 @@ hal_status_t hal_power_enter_stop(const hal_power_wake_t *wake);
  *  @return RUN 表示正常上电；STOP 表示由 STOP 唤醒 */
 hal_power_mode_t hal_power_last_wake_mode(void);
 
+/** @brief 读最近一次 STOP 唤醒的来源
+ *  @return 唤醒源名称，未知返回 "unknown"
+ *  @note  enter_stop 在清除硬件标志**之前**保存该值，否则上层无法区分
+ *          是管脚、定时器还是复位脚唤醒的。 */
+const char *hal_power_last_wake_source_str(void);
+
 #endif /* HAL_POWER_H */

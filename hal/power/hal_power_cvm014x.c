@@ -13,9 +13,10 @@
 #include "drivers/power/power_drv.h"
 #include "drivers/cpu/cva/CVM014x.h"
 
-static PowerDrvType     s_power;
-static uint8_t          s_inited;
-static hal_power_mode_t s_wake_mode = HAL_POWER_MODE_RUN;
+static PowerDrvType            s_power;
+static uint8_t                 s_inited;
+static hal_power_mode_t        s_wake_mode = HAL_POWER_MODE_RUN;
+static PowerDrvWakeupFlagType  s_wake_source = POWERDRV_NO_WU;
 
 hal_status_t hal_power_init(void)
 {
@@ -53,7 +54,9 @@ hal_status_t hal_power_enter_stop(const hal_power_wake_t *wake)
 
     PowerDrv_SetPowerMode(&s_power, POWERDRV_POWER_MODE_STOP);
 
-    /* WFI 已返回：清唤醒标志，避免下次误判来源。 */
+    /* 先保存唤醒源再清标志：清完就再也查不到是谁叫醒的，
+     * Power Manager 需要它区分点火、CAN 与定时器。 */
+    s_wake_source = PowerDrv_GetWakeupSource(&s_power);
     PowerDrv_ClrAllWakupFlags(&s_power);
     return HAL_OK;
 }
@@ -61,4 +64,21 @@ hal_status_t hal_power_enter_stop(const hal_power_wake_t *wake)
 hal_power_mode_t hal_power_last_wake_mode(void)
 {
     return s_wake_mode;
+}
+
+const char *hal_power_last_wake_source_str(void)
+{
+    switch (s_wake_source) {
+    case POWERDRV_PORTA_WU:  return "PORTA";
+    case POWERDRV_PORTB_WU:  return "PORTB";
+    case POWERDRV_PORTC_WU:  return "PORTC";
+    case POWERDRV_PORTD_WU:  return "PORTD";
+    case POWERDRV_PORTE_WU:  return "PORTE";
+    case POWERDRV_RSTPIN_WU: return "RSTPIN";
+    case POWERDRV_RTC_WU:    return "RTC";
+    case POWERDRV_LPIT_WU:   return "LPIT";
+    case POWERDRV_LPTMR_WU:  return "LPTMR";
+    case POWERDRV_CMP_WU:    return "CMP";
+    default:                 return "unknown";
+    }
 }
