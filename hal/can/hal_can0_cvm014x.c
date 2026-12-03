@@ -332,6 +332,8 @@ static hal_status_t can_deinit(hal_can_t *self)
     hal_irq_disable((uint16_t)CAN0_ORed_48_63_MB_IRQn);
     hal_irq_disable((uint16_t)CAN0_ORed_64_79_MB_IRQn);
     hal_irq_disable((uint16_t)CAN0_ORed_80_95_MB_IRQn);
+    /* 收尾在途事务：反初始化同样不能让调用方等一个不会到来的确认。 */
+    can_cancel_pending(self, HAL_ERR_NOT_READY);
     self->initialized = 0U;
     self->started     = 0U;
     return HAL_OK;
@@ -398,14 +400,23 @@ static hal_status_t can_stop(hal_can_t *self)
      * SDK 的等待是无界的，这里加计数上限，避免总线异常时卡死。 */
     FlexCanReg_SetFreezeMode(reg, true);
     FlexCanReg_SetHaltMode(reg, true);
-    for (wait = 0U; (wait < CAN_FREEZE_WAIT_MAX) && FlexCanReg_GetFreezeAck(reg); wait++) {
+    /* FRZACK=1 表示已进入 Freeze（见 flexcan_reg.h 的返回值说明）。
+     * 等的是"尚未进入"，SDK 原实现无界，这里加计数上限防总线异常卡死。 */
+    for (wait = 0U; (wait < CAN_FREEZE_WAIT_MAX) &&
+                    (FlexCanReg_GetFreezeAck(reg) == 0U); wait++) {
     }
 
-    /* 取消所有未完成请求并逐个通知。契约要求：每个被受理的请求都有且仅有一次确认，
-     * 控制器停止也不能让调用方空等。此处已关中断，无并发，不必再进临界区。 */
+    /* 无论是否真的冻结都要收尾在途事务：每个被受理的请求必须有且仅有一次确认，
+     * 否则 CanSM / ISO-TP 会一直等一个永远不会来的回调。 */
     can_cancel_pending(self, HAL_ERR_NOT_READY);
 
     self->started = 0U;
+
+    /* 没进 Freeze 就不能宣称已停止：CanSM 与 Power Manager 依赖这个返回值
+     * 判断控制器是否真的离线。 */
+    if (FlexCanReg_GetFreezeAck(reg) == 0U) {
+        return HAL_ERR_TIMEOUT;
+    }
     return HAL_OK;
 }
 
@@ -550,10 +561,11 @@ static void can_recover_busoff(hal_can_t *self)
 
                 FlexCanDrv_CfgMsgObj(&s_drv, &s_mb_cfg[mb], mb);
                 FlexCanDrv_ClearMsgObjFlag(&s_drv, mb);
-                self->diag.tx_cancel_count++;
             }
         }
-        s_tx_pending = 0U;
+        /* 邮箱复位后逐个通知。直接清 s_tx_pending 会让上层永远等不到终态，
+         * ISO-TP 尤其致命：它可能卡在某一帧的发送确认上。 */
+        can_cancel_pending(self, HAL_ERR_HARDWARE);
         s_recovery = CAN_RECOVERY_WAIT_BUS;
         /* SDK 的 Start 会原地等待。恢复由后续 poll 检查。 */
         FlexCanReg_SetFreezeMode(reg, false);

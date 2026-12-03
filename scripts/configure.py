@@ -148,11 +148,12 @@ def create_target(template, sdk, backend, config):
         SOC / "cpu.c",
     ])
     # 时基实现按 Kconfig 条件编译，不按 Target 选源文件。
-    tick_sources = [ROOT / "hal/tick/hal_systick.c"]
-    if not use_freertos:
-        tick_sources.extend([ROOT / "core/core_time.c", BOARD / "cfg_cmu.c",
-                             ROOT / "hal/cmu/hal_cmu_cvm014x.c", ROOT / "hal/cmu/hal_cmu_cmd.c",
-                             device / "drivers/cmu/cmu_drv.c"])
+    # core_time 与 CMU 属于硬件基础服务，两个后端都要有：
+    # CAN 驱动调用 time_now_ms()，缺了会在 RTOS 目标上链接失败；
+    # CMU 是频率监测，不该因选择 RTOS 而失去监视能力。
+    tick_sources = [ROOT / "hal/tick/hal_systick.c", ROOT / "core/core_time.c",
+                    BOARD / "cfg_cmu.c", ROOT / "hal/cmu/hal_cmu_cvm014x.c",
+                    ROOT / "hal/cmu/hal_cmu_cmd.c", device / "drivers/cmu/cmu_drv.c"]
     add_group(groups, "HAL Tick", tick_sources)
     add_group(groups, "CVA Drivers", [
         device / "drivers" / name / f"{name}_drv.c"

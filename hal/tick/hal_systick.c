@@ -4,6 +4,7 @@
  * 上层（core / ports / 应用）只使用 hal_systick.h，不区分后端。 */
 
 #include "autoconfig.h"
+#include "core_time.h"
 #include "hal_systick.h"
 #include "drivers/cpu/cva/CVM014x.h"
 #include "drivers/cpu/cmsis/core_cm4.h"
@@ -26,7 +27,8 @@ int hal_systick_init(uint32_t core_clock_hz, uint32_t period_ms)
 
 uint32_t hal_systick_ms(void)
 {
-    return (uint32_t)xTaskGetTickCount();
+    /* 兼容期转发：权威时间统一走 Core Time，避免第二套实现。 */
+    return (uint32_t)time_now_ms();
 }
 
 bool hal_systick_elapsed(uint32_t start_ms, uint32_t timeout_ms)
@@ -41,7 +43,6 @@ void hal_systick_delay_ms(uint32_t delay_ms)
 
 #else
 
-#include "core_time.h"
 
 /* SysTick 是裸机唯一时基：既是调度节拍也累加毫秒。
  * 中断被屏蔽或 CPU 进 STOP 期间不累加，这是单一时基的固有代价。 */
