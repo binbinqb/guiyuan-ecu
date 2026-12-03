@@ -15,7 +15,9 @@
  * last_wake_source 通常为 unknown。真正的唤醒来源应由中断层提供（如哪个
  * GPIO 中断触发），不能指望 PMC。 */
 
+#include "autoconfig.h"
 #include "hal_power.h"
+#include "hal_irq.h"
 #include "hal_clock.h"
 #include "hal_systick.h"
 #include "hal_wdg.h"
@@ -48,62 +50,63 @@ hal_status_t hal_power_init(void)
 
 hal_status_t hal_power_enter_stop(const hal_power_wake_t *wake)
 {
+#if defined(CONFIG_BAREMETAL)
+    hal_irq_state_t irq;
+    hal_status_t st;
+    hal_status_t restore;
+    uint32_t core_hz = 0U;
+
     if (s_inited == 0U) {
         return HAL_ERR_NOT_INIT;
     }
-    if ((wake == NULL) ||
+    if ((wake == NULL) || (wake->event_pending == NULL) ||
         (!wake->wake_on_pin && !wake->wake_on_can0 && !wake->wake_on_lpit)) {
-        return HAL_ERR_PARAM;   /* 没有唤醒源等于挂死 */
+        return HAL_ERR_PARAM;
     }
-
-    /* 进 STOP 前喂一次：睡眠时长不可预知，唤醒后由主循环立刻续喂。 */
+    if ((__get_IPSR() != 0U) || (__get_PRIMASK() != 0U) ||
+        (__get_BASEPRI() != 0U) || (__get_FAULTMASK() != 0U)) {
+        return HAL_ERR_BUSY;
+    }
     if (hal_wdg_is_enabled()) {
-        (void)hal_wdg_refresh();
-    }
-
-    /* 先屏蔽 SysTick 中断，再动时钟：
-     * 1 ms 节拍会在 WFI 进入后立刻把它唤醒；
-     * 而切到 FIRC 后重载值仍按 120 MHz 算，周期会缩到 0.4 ms，只会更早醒。 */
-    SysTick->CTRL &= ~SysTick_CTRL_TICKINT_Msk;
-
-    /* 切 FIRC(48 MHz)：这是关 PLL 的前提，也是功耗能降下来的前提。
-     * 失败不阻止休眠，只是省电效果打折，记录在返回值之外。 */
-    (void)hal_clock_sys_to_firc();
-
-    PowerDrv_SetPowerMode(&s_power, POWERDRV_POWER_MODE_STOP);
-
-    /* 唤醒后先把系统时钟恢复回 PLL，再重建时基——
-     * 顺序反了会用 48 MHz 的重载值去跑 120 MHz，时基慢 2.5 倍。 */
-    (void)hal_clock_sys_restore();
-    {
-        uint32_t sys_hz = 0U;
-
-        /* 用 SYS 而不是 CORE：CORE 受门控影响，切换后读回可能仍是旧值。
-         * 实测教训——按 48 MHz 读到却跑在 120 MHz 上，时基会快 2.5 倍。
-         * 再加范围校验：读不到合理值就不重建，宁可保留中断屏蔽，
-         * 也不能用错频率把时基带偏。 */
-        if ((hal_clock_get_freq(HAL_CLOCK_SYS, &sys_hz) == HAL_OK) &&
-            (sys_hz >= 100000000U) && (sys_hz <= 140000000U)) {
-            (void)hal_systick_init(sys_hz, 1U);
-        } else {
-            SysTick->CTRL |= SysTick_CTRL_TICKINT_Msk;
+        st = hal_wdg_refresh();
+        if (st != HAL_OK) {
+            return st;
         }
     }
 
-    /* WFI 已返回，必须重新读 PMC 状态：s_wake_mode 在 init 里存的是"本次
-     * 启动之前"的模式，不刷新就会一直返回开机时的旧值。 */
-    {
-        PowerDrvPowerModeType prev = PowerDrv_GetPreviousPmcMode(&s_power);
-
-        s_wake_mode = (prev == POWERDRV_POWER_MODE_STOP) ? HAL_POWER_MODE_STOP
-                                                         : HAL_POWER_MODE_RUN;
+    irq = hal_irq_save();
+    if (wake->event_pending()) {
+        hal_irq_restore(irq);
+        return HAL_ERR_BUSY;
     }
-
-    /* 先保存唤醒源再清标志：清完就再也查不到是谁叫醒的，
-     * Power Manager 需要它区分点火、CAN 与定时器。 */
-    s_wake_source = PowerDrv_GetWakeupSource(&s_power);
-    PowerDrv_ClrAllWakupFlags(&s_power);
-    return HAL_OK;
+    /* PRIMASK 保留新 IRQ 的 pending 状态；WFI 可被它唤醒，ISR 在恢复后运行。 */
+    SysTick->CTRL &= ~SysTick_CTRL_TICKINT_Msk;
+    st = hal_clock_sys_to_firc();
+    if (st == HAL_OK) {
+        PowerDrv_ClrPreviousPmcMode(&s_power);
+        __DSB();
+        PowerDrv_SetPowerMode(&s_power, POWERDRV_POWER_MODE_STOP);
+        __ISB();
+        s_wake_mode = (PowerDrv_GetPreviousPmcMode(&s_power) == POWERDRV_POWER_MODE_STOP)
+                    ? HAL_POWER_MODE_STOP : HAL_POWER_MODE_RUN;
+        s_wake_source = PowerDrv_GetWakeupSource(&s_power);
+        PowerDrv_ClrAllWakupFlags(&s_power);
+        if (s_wake_mode != HAL_POWER_MODE_STOP) {
+            st = HAL_ERR_BUSY;
+        }
+    }
+    /* 即使切换报错，硬件也可能已经换源。用实际 CORE 分频重建节拍。 */
+    restore = hal_clock_sys_restore();
+    if ((hal_clock_get_freq(HAL_CLOCK_CORE, &core_hz) != HAL_OK) ||
+        (hal_systick_init(core_hz, 1U) != 0)) {
+        restore = HAL_ERR_HARDWARE;
+    }
+    hal_irq_restore(irq);
+    return (restore != HAL_OK) ? restore : st;
+#else
+    (void)wake;
+    return HAL_ERR_NOT_SUPPORTED;
+#endif
 }
 
 hal_power_mode_t hal_power_last_wake_mode(void)

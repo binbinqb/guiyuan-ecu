@@ -367,7 +367,7 @@ hal_status_t hal_gpio_irq_config(hal_gpio_handle_t pin,
         return HAL_OK;
     }
 
-    if (hal_gpio_onchip_irq_set(port, pin_no, mode) != HAL_OK) {
+    if ((unsigned)mode > (unsigned)HAL_GPIO_IRQ_HIGH) {
         return HAL_ERR_NOT_SUPPORTED;
     }
 
@@ -390,12 +390,18 @@ hal_status_t hal_gpio_irq_enable(hal_gpio_handle_t pin)
     if (irq_target(pin, &port, &pin_no) != HAL_OK) {
         return HAL_ERR_NOT_SUPPORTED;
     }
-    if (hal_gpio_onchip_irq_set(port, pin_no, slot->mode) != HAL_OK) {
+    if (slot->enabled != 0U) {
+        return HAL_OK;
+    }
+    /* IRQ 尚未配置到硬件，此时清旧状态；打开边沿检测后不可再清。 */
+    if (hal_gpio_onchip_irq_clear(port, pin_no) != HAL_OK) {
         return HAL_ERR_HARDWARE;
     }
-    /* 使能前清掉配置期间攒下的 pending，避免立刻回调一次 */
-    (void)hal_gpio_onchip_irq_clear(port, pin_no);
     slot->enabled = 1U;
+    if (hal_gpio_onchip_irq_set(port, pin_no, slot->mode) != HAL_OK) {
+        slot->enabled = 0U;
+        return HAL_ERR_HARDWARE;
+    }
     return HAL_OK;
 }
 

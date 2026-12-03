@@ -32,13 +32,20 @@ static uint32_t parse_u32(const char *s)
 }
 
 /* 唤醒回调：只做计数，STOP 返回后由命令本身打印结果。 */
+#if defined(CONFIG_BAREMETAL)
 static volatile uint32_t s_wake_events;
+
+static bool stop_event_pending(void)
+{
+    return s_wake_events != 0U;
+}
 
 static void stop_wake_cb(hal_gpio_handle_t pin)
 {
     (void)pin;
     s_wake_events++;
 }
+#endif
 
 static int cmd_sys(int argc, char *argv[])
 {
@@ -65,11 +72,14 @@ static int cmd_sys(int argc, char *argv[])
     }
     /* 进入 STOP，用 BTN1 下降沿作唤醒源。命令返回即表示已被唤醒。 */
     if ((argc == 2) && (argv[1][0] == 's')) {
+#if defined(CONFIG_BAREMETAL)
         hal_power_wake_t wake;
         hal_status_t st;
 
         (void)memset(&wake, 0, sizeof(wake));
         wake.wake_on_pin = true;
+        wake.event_pending = stop_event_pending;
+        s_wake_events = 0U;
 
         /* 唤醒源必须先在硬件上就绪，否则进 STOP 后无人能叫醒 */
         if (hal_gpio_irq_config(&gpio_BTN1, HAL_GPIO_IRQ_FALLING, stop_wake_cb) != HAL_OK ||
@@ -80,11 +90,19 @@ static int cmd_sys(int argc, char *argv[])
 
         hal_sh_print("entering STOP, press S2 to wake...\r\n");
         st = hal_power_enter_stop(&wake);
+        (void)hal_gpio_irq_disable(&gpio_BTN1);
+        if (st != HAL_OK) {
+            hal_sh_print("STOP incomplete: st=%d irq=%u\r\n", (int)st, (unsigned)s_wake_events);
+            return 0;
+        }
         hal_sh_print("back from STOP (st=%d), wake=%s src=%s irq=%u\r\n",
                      (int)st,
                      (hal_power_last_wake_mode() == HAL_POWER_MODE_STOP) ? "STOP" : "RUN",
                      hal_power_last_wake_source_str(),
                      (unsigned)s_wake_events);
+#else
+        hal_sh_print("STOP requires bare-metal runtime\r\n");
+#endif
         return 0;
     }
     /* 时钟切换自检：切 FIRC → 读回 → 切回 PLL → 读回。

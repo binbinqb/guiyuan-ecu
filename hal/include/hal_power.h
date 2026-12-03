@@ -25,6 +25,7 @@ typedef struct {
     bool wake_on_pin;   /**< 管脚中断唤醒(需相应端口已配置中断) */
     bool wake_on_can0;  /**< CAN0 PNET 报文唤醒，需提前置 PNET_EN */
     bool wake_on_lpit;  /**< LPIT 超时唤醒(需已配置周期中断) */
+    bool (*event_pending)(void); /**< 本轮唤醒事件已由 ISR 锁存；关中断调用，不得阻塞 */
 } hal_power_wake_t;
 
 /** @brief 绑定 PMC/ACG 并初始化
@@ -33,7 +34,10 @@ hal_status_t hal_power_init(void);
 
 /** @brief 进入 STOP 模式，返回时已完成唤醒
  *  @param wake 唤醒条件，不得全为 false
- *  @retval HAL_OK 已唤醒
+ *  @retval HAL_OK PMC 确认 STOP，运行时钟和时基已恢复
+ *  @retval HAL_ERR_BUSY 本轮事件提前到达或 WFI 未进入 STOP
+ *  @note  裸机线程上下文调用；打开唤醒 IRQ 前清零本轮锁存。
+ *         时钟或时基恢复失败返回错误；频率未知时保持节拍屏蔽。
  *  @retval HAL_ERR_PARAM 未指定任何唤醒源
  *  @retval HAL_ERR_NOT_INIT 未初始化
  *  @note  调用前后需由上层保证无 Flash 操作在途（见 docs/flash-constraints.md）。 */
