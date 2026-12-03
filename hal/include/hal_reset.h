@@ -104,6 +104,16 @@ typedef enum {
  * ================================================================ */
 
 /**
+ * @brief 本次复位的完整证据
+ * @details 与 get_cause 的区别：cause 只给优先级最高的一个源，
+ *          本结构同时给出全部置位源的位图，便于诊断"多个源同时置位"。
+ */
+typedef struct {
+    hal_reset_cause_t cause;  /**< 优先级最高的主原因 */
+    uint16_t          mask;   /**< 全部置位源位图, bit i 对应枚举值 i */
+} hal_reset_info_t;
+
+/**
  * @brief  初始化复位驱动并锁存本次复位原因快照
  * @return @ref hal_status_t
  * @retval HAL_OK   成功(含重复调用的幂等返回; 幂等时不清已锁存快照)
@@ -111,6 +121,14 @@ typedef enum {
  *          当前平台实现无失败路径, 统一按契约返回 status。
  */
 hal_status_t hal_reset_init(void);
+
+/**
+ * @brief  取本次复位的完整证据(主原因 + 全源位图)
+ * @param[out] info 输出, 不得为 NULL
+ * @retval HAL_OK 成功; @ref HAL_ERR_PARAM 空指针; @ref HAL_ERR_NOT_INIT 未初始化
+ * @note   读的是 init 时锁存的快照, 之后清标志不影响本结果。
+ */
+hal_status_t hal_reset_get_info(hal_reset_info_t *info);
 
 /**
  * @brief  获取本次复位主原因

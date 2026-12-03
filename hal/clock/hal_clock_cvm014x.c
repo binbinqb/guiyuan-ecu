@@ -477,6 +477,22 @@ hal_status_t hal_clock_cfg_apply(void)
         seen[it->name] = true;
     }
 
+    /* 父节点必须存在：外设挂在 DIV2 上时，那条 DIV2 条目不能缺席，
+     * 否则会在写硬件阶段拿到错误的源频率。 */
+    for (i = 0U; i < hal_clock_cfg_num; i++) {
+        const hal_clock_cfg_item_t *it = &hal_clock_cfg[i];
+        hal_clock_name_t parent;
+
+        if (get_map(it->name)->cap != CAP_SRC) {
+            continue;
+        }
+        parent = div_name_of_source(it->source);
+        if ((parent == HAL_CLOCK_NUM) || !seen[parent]) {
+            err_record(HAL_CLOCK_ERR_PARAM, it->name, i);
+            return HAL_ERR_PARAM;
+        }
+    }
+
     /* 第一遍：SCG 分频器条目（外设时钟的源，必须先建） */
     for (i = 0U; i < hal_clock_cfg_num; i++) {
         m = get_map(hal_clock_cfg[i].name);

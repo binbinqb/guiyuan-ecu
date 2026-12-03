@@ -149,6 +149,19 @@ hal_status_t hal_reset_init(void)
  * @brief  获取本次复位主原因（init 锁存的快照值）
  * @return 主原因; 未 init 或未判读到任何源返回 HAL_RESET_CAUSE_UNKNOWN
  */
+hal_status_t hal_reset_get_info(hal_reset_info_t *info)
+{
+    if (info == NULL) {
+        return HAL_ERR_PARAM;
+    }
+    if (!s_inited) {
+        return HAL_ERR_NOT_INIT;
+    }
+    info->cause = s_cause;
+    info->mask  = s_mask;
+    return HAL_OK;
+}
+
 hal_reset_cause_t hal_reset_get_cause(void)
 {
     return s_inited ? s_cause : HAL_RESET_CAUSE_UNKNOWN;

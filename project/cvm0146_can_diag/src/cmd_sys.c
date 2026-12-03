@@ -69,7 +69,14 @@ static int cmd_sys(int argc, char *argv[])
         hal_sh_print("timebase  = unavailable\r\n");
     }
 #if defined(CONFIG_BAREMETAL)
-    hal_sh_print("reset     = %s\r\n", hal_reset_cause_str(hal_reset_get_cause()));
+    {
+        hal_reset_info_t ri;
+
+        if (hal_reset_get_info(&ri) == HAL_OK) {
+            hal_sh_print("reset     = %s mask=0x%X\r\n",
+                         hal_reset_cause_str(ri.cause), (unsigned)ri.mask);
+        }
+    }
 #endif
     (void)hal_clock_get_freq(HAL_CLOCK_CORE, &core_hz);
     (void)hal_clock_get_freq(HAL_CLOCK_APB, &apb_hz);
