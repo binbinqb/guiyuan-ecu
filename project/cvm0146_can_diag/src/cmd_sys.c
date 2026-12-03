@@ -3,6 +3,9 @@
 
 #include "autoconfig.h"
 #include "hal_clock.h"
+#if defined(CONFIG_BAREMETAL)
+#include "hal_reset.h"
+#endif
 #include "hal_sh.h"
 #include "hal_systick.h"
 
@@ -26,6 +29,10 @@ static int cmd_sys(int argc, char *argv[])
         return 0;
     }
 
+#if defined(CONFIG_BAREMETAL)
+    hal_sh_print("timebase  = SysTick 1 ms\r\n");
+    hal_sh_print("reset     = %s\r\n", hal_reset_cause_str(hal_reset_get_cause()));
+#endif
     (void)hal_clock_get_freq(HAL_CLOCK_CORE, &core_hz);
     (void)hal_clock_get_freq(HAL_CLOCK_APB, &apb_hz);
 

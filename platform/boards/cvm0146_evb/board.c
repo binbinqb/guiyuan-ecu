@@ -1,4 +1,9 @@
 #include "board.h"
+#include "autoconfig.h"
+#if defined(CONFIG_BAREMETAL)
+#include "hal_reset.h"
+#include "hal_cmu.h"
+#endif
 #include "cfg_gpio.h"
 #include "hal_can.h"
 #include "hal_clock.h"
@@ -14,6 +19,11 @@ bool board_init(void)
 {
     uint32_t core_hz;
 
+#if defined(CONFIG_BAREMETAL)
+    if (hal_reset_init() != HAL_OK) {
+        return false;
+    }
+#endif
     /* The standalone heartbeat runs before watchdog supervision is available. */
     if (!soc_disable_watchdog()) {
         return false;
@@ -25,10 +35,15 @@ bool board_init(void)
     if (hal_clock_get_freq(HAL_CLOCK_CORE, &core_hz) != HAL_OK) {
         return false;
     }
-    hal_irq_init();
     if (hal_systick_init(core_hz, 1U) != 0) {
         return false;
     }
+    hal_irq_init();
+#if defined(CONFIG_BAREMETAL)
+    if (hal_cmu_init() != HAL_OK) {
+        return false;
+    }
+#endif
     /* 顺序依赖：引脚复用先于 UART / CAN 初始化，UART 先于 shell 绑定。 */
     if (hal_gpio_init() != HAL_OK) {
         return false;

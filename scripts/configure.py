@@ -89,6 +89,8 @@ def create_target(template, sdk, backend, config):
     use_freertos = config.syms["FREERTOS"].str_value == "y"
     if use_freertos:
         includes.extend([PROJECT / "config", kernel / "include", kernel / "portable/Keil/ARM_CM4F"])
+    else:
+        includes.append(ROOT / "hal/cmu")
     arm = options.find("TargetArmAds")
     arm.find("Cads/VariousControls/IncludePath").text = ";".join(map(keil_path, includes))
     arm.find("LDads/ScatterFile").text = keil_path(scatter)
@@ -142,7 +144,12 @@ def create_target(template, sdk, backend, config):
         SOC / "cpu.c",
     ])
     # 时基实现按 Kconfig 条件编译，不按 Target 选源文件。
-    add_group(groups, "HAL Tick", [ROOT / "hal/tick/hal_systick.c"])
+    tick_sources = [ROOT / "hal/tick/hal_systick.c"]
+    if not use_freertos:
+        tick_sources.extend([ROOT / "core/core_time.c", BOARD / "cfg_cmu.c",
+                             ROOT / "hal/cmu/hal_cmu_cvm014x.c", ROOT / "hal/cmu/hal_cmu_cmd.c",
+                             device / "drivers/cmu/cmu_drv.c"])
+    add_group(groups, "HAL Tick", tick_sources)
     add_group(groups, "CVA Drivers", [
         device / "drivers" / name / f"{name}_drv.c"
         for name in ("clock", "pins", "wdg", "uart", "flexcan", "reset")

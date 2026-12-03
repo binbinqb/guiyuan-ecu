@@ -317,9 +317,7 @@ static bool sdk_configure(hal_clock_name_t name, hal_clock_source_t src,
 }
 
 /* ================================================================
- * 依赖兜底：确保 DIV2 族源对应的 SCG 分频器已使能
- * （SystemInit 只设分频寄存器值不开 gate；未使能时以 div=1 直通打开，
- *   实际频率以 get_freq 回读为准）
+ * 分频器由板级表配置。依赖方读取频率，避免意外改变共享分频。
  * ================================================================ */
 static bool ensure_div_source(hal_clock_source_t src)
 {
@@ -330,15 +328,12 @@ static bool ensure_div_source(hal_clock_source_t src)
         return true;   /* 非 DIV2 族源，无需兜底 */
     }
 
-    if (ClockDrv_GetFreq(&s_clock, get_map(div_name)->drv, &freq)) {
+    if (ClockDrv_GetFreq(&s_clock, get_map(div_name)->drv, &freq) && freq != 0U) {
         return true;   /* 已使能 */
     }
 
-    if (!sdk_configure(div_name, raw_source_of_div(div_name), 1U, true)) {
-        s_err.stage = HAL_CLOCK_ERR_DIVIDER;   /* 修正错误归类 */
-        return false;
-    }
-    return true;
+    err_record(HAL_CLOCK_ERR_DIVIDER, div_name, 0U);
+    return false;
 }
 
 /* ================================================================
@@ -412,7 +407,7 @@ hal_status_t hal_clock_configure(hal_clock_name_t name, hal_clock_source_t src,
     }
 
     /* 通信外设（源选择类）：确保依赖的 SCG 分频器已使能 */
-    if ((m->cap == CAP_SRC) && enable) {
+    if ((m->cap == CAP_SRC) && enable && src_is_div2_family(src)) {
         if (!ensure_div_source(src)) {
             return stage_to_status();
         }
@@ -465,6 +460,19 @@ hal_status_t hal_clock_cfg_apply(void)
     if (!s_inited) {
         err_record(HAL_CLOCK_ERR_NOT_INIT, HAL_CLOCK_SYS, 0U);
         return HAL_ERR_NOT_INIT;
+    }
+
+    /* Reject malformed and duplicate entries before touching shared clocks. */
+    bool seen[HAL_CLOCK_NUM] = {false};
+    for (i = 0U; i < hal_clock_cfg_num; i++) {
+        const hal_clock_cfg_item_t *it = &hal_clock_cfg[i];
+        m = get_map(it->name);
+        if (m == NULL || seen[it->name] ||
+            !valid_params(m, it->name, it->source, it->div)) {
+            err_record(HAL_CLOCK_ERR_PARAM, it->name, i);
+            return HAL_ERR_PARAM;
+        }
+        seen[it->name] = true;
     }
 
     /* 第一遍：SCG 分频器条目（外设时钟的源，必须先建） */

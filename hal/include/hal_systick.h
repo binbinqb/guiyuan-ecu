@@ -3,15 +3,15 @@
  * @brief   SysTick 时基 HAL — 接口定义（平台无关）
  *
  * @details 提供三件事:
- *            - 周期性中断作为软件时基（@ref hal_systick_ms / @ref hal_systick_elapsed）;
+ *            - 提供调度节拍及兼容毫秒接口（@ref hal_systick_ms / @ref hal_systick_elapsed）;
  *            - 阻塞式毫秒延时（仅供 bring-up 与短硬件建立延时）;
- *            - 阻塞式微秒延时（基于 DWT 周期计数器, 与时基独立）。
+ *            - 阻塞式微秒延时（裸机读取 SysTick 当前计数，RTOS 使用 DWT, 与时基独立）。
  *
  * @warning @ref hal_systick_delay_ms 与 @ref hal_systick_delay_us 均为阻塞实现,
  *          只允许在启动期或缺省任务中使用; 应用层周期性逻辑一律走
  *          @ref hal_systick_elapsed 做非阻塞判时。
  *
- * @note    时基计数器在中断中递增, 32 位回绕安全 —— 与 @ref hal_systick_elapsed
+ * @note    裸机毫秒数由 SysTick ISR 累加, 32 位回绕安全 —— 与 @ref hal_systick_elapsed
  *          配合使用时, 回绕由无符号减法自然处理。
  *
  * @author  CVM014x BCM 项目
@@ -60,7 +60,7 @@ void hal_systick_delay_ms(uint32_t delay_ms);
 /**
  * @brief 微秒级阻塞延时
  * @param[in] delay_us 延时长度(µs)
- * @details 用于短硬件建立延时(如 HSD 故障复位脉冲 ≥10µs)。基于 DWT 周期计数器,
+ * @details 用于短硬件建立延时(如 HSD 故障复位脉冲 ≥10µs)。裸机读取 SysTick 当前计数，RTOS 使用 DWT,
  *          随内核时钟递增, 与时基无关; 未初始化(s_core_hz == 0)时直接返回,
  *          不会空转或死循环。
  */

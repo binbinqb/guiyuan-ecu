@@ -119,11 +119,6 @@ hal_status_t hal_reset_init(void)
     /* 句柄绑定 RCM/PCC/APC 寄存器实例 */
     ResetDrv_Init(&s_rst, RCM, PCC, APC);
 
-    /* 默认配置: 外部复位滤波关 / 复位中断关 / 复位延时 514 LPO 周期
-     * 量产如需外部复位引脚滤波, 在此改为 enableExtFlt = true */
-    ResetDrv_GetDefaultConfig(&cfg);
-    ResetDrv_Configure(&s_rst, &cfg);
-
     /* 锁存: 逐一判读全部复位源, 记录位掩码 */
     for (i = 0; i < HAL_RESET_CAUSE_NUM; i++) {
         if (ResetDrv_IsResetCaused(&s_rst, (ResetDrv_SourceType)s_src_map[i])) {
@@ -131,6 +126,11 @@ hal_status_t hal_reset_init(void)
         }
     }
     s_mask = mask;
+
+    /* 默认配置: 外部复位滤波关 / 复位中断关 / 复位延时 514 LPO 周期
+     * 量产如需外部复位引脚滤波, 在此改为 enableExtFlt = true */
+    ResetDrv_GetDefaultConfig(&cfg);
+    ResetDrv_Configure(&s_rst, &cfg);
 
     /* 主原因: 按优先级表取第一个置位源, 全无则 UNKNOWN */
     s_cause = HAL_RESET_CAUSE_UNKNOWN;

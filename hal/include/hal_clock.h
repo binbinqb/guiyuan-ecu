@@ -229,7 +229,7 @@ hal_status_t hal_clock_disable(hal_clock_name_t name);
  * @retval HAL_ERR_HARDWARE 底层配置或回读失败
  * @note   按能力分类做源/分频前置校验（SDK 对非法 div 有静默缺陷，见方案文档 §6）。
  *         系统时钟树时钟名（SYS/CORE/APB/FLS/SOSC/...）直接拒绝。
- *         通信外设若依赖的 SCG 分频器未使能，自动以 div=1 使能（频率以回读为准）。
+ *         通信外设若依赖的 SCG 分频器未使能，返回错误，由板级配置指定共享分频。
  */
 hal_status_t hal_clock_configure(hal_clock_name_t name, hal_clock_source_t src,
                                  uint32_t div, bool enable);
