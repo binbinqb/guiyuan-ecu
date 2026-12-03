@@ -1,38 +1,31 @@
-/* Core Time 换算单元测试。只测纯函数 time_raw_to_ms，不需要硬件。
- * 编译：gcc -I core -I hal/include tests/core_time_test.c core/core_time.c
- * core_time.c 里的硬件调用在测试中不链接，故此处不调 time_init。 */
+/* Core Time 单元测试。裸机唯一时基是 SysTick 中断累加，
+ * 因此这里只测累加与回绕语义，不需要硬件。
+ *
+ * 编译：gcc -I core tests/core_time_test.c core/core_time.c */
 
 #include "core_time.h"
 #include <assert.h>
 
 int main(void)
 {
-    uint32_t remainder = 0U;
+    assert(time_now_ms() == 0U);
 
-    /* 1 kHz：1 个原始计数正好 1 ms */
-    assert(time_raw_to_ms(1U, 1000U, &remainder) == 1U);
-    assert(time_raw_to_ms(10U, 1000U, &remainder) == 10U);
-    assert(remainder == 0U);
+    /* 1 ms 节拍：逐次累加 */
+    time_tick(1U);
+    time_tick(10U);
+    assert(time_now_ms() == 11U);
 
-    /* 60 MHz：1 个计数不足 1 ms，攒满 60000 个才算 1 ms */
-    remainder = 0U;
-    assert(time_raw_to_ms(59999U, 60000000U, &remainder) == 0U);
-    assert(time_raw_to_ms(1U, 60000000U, &remainder) == 1U);
-    assert(remainder == 0U);
+    /* 32 位无符号回绕：模差仍然正确 */
+    time_tick(UINT32_MAX - 12U);
+    time_ms_t start = time_now_ms();
+    time_tick(5U);
+    assert(time_now_ms() == 3U);
+    assert(time_now_ms() - start == 5U);
 
-    /* 余数跨次累积：两次各半个毫秒，第二次应折出 1 ms */
-    remainder = 0U;
-    assert(time_raw_to_ms(30000U, 60000000U, &remainder) == 0U);
-    assert(time_raw_to_ms(30000U, 60000000U, &remainder) == 1U);
-
-    /* 回绕：差值用无符号模差，0xFFFFFFF0 → 0x10 应为 32 */
-    remainder = 0U;
-    assert(time_raw_to_ms(0x00000010U - 0xFFFFFFF0U, 1000U, &remainder) == 32U);
-
-    /* 非法输入不产生更新 */
-    remainder = 0U;
-    assert(time_raw_to_ms(100U, 0U, &remainder) == 0U);
-    assert(time_raw_to_ms(100U, 1000U, NULL) == 0U);
+    /* period_ms 大于 1 时按实际间隔累加 */
+    time_ms_t before = time_now_ms();
+    time_tick(7U);
+    assert(time_now_ms() - before == 7U);
 
     return 0;
 }

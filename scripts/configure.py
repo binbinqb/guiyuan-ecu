@@ -143,7 +143,6 @@ def create_target(template, sdk, backend, config):
         ROOT / "hal/uart/hal_uart2_cvm014x.c",
         ROOT / "hal/can/hal_can0_cvm014x.c",
         ROOT / "hal/rst/hal_reset_cvm014x.c",
-        ROOT / "hal/timer/hal_timer_cvm014x.c",
         ROOT / "hal/wdg/hal_wdg_cvm014x.c",
         ROOT / "hal/power/hal_power_cvm014x.c",
         SOC / "cpu.c",
@@ -157,7 +156,7 @@ def create_target(template, sdk, backend, config):
     add_group(groups, "HAL Tick", tick_sources)
     add_group(groups, "CVA Drivers", [
         device / "drivers" / name / f"{name}_drv.c"
-        for name in ("clock", "pins", "wdg", "uart", "flexcan", "reset", "lpit", "power")
+        for name in ("clock", "pins", "wdg", "uart", "flexcan", "reset", "power")
     ] + [device / "drivers/cpu/irq/irq_drv.c"])
     add_group(groups, "Bare metal", [ROOT / "ports/baremetal/runtime.c"],
               excluded if use_freertos else None)

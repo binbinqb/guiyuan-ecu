@@ -110,8 +110,6 @@ static const clock_map_t s_map[HAL_CLOCK_NUM] =
     /* 源+分频类（ADC） */
     [HAL_CLOCK_ADC0]      = { CLOCKDRV_ADC0,      CAP_SRC_DIV },
     [HAL_CLOCK_ADC1]      = { CLOCKDRV_ADC1,      CAP_SRC_DIV },
-    /* 源类（LPIT 自由运行时基） */
-    [HAL_CLOCK_LPIT]      = { CLOCKDRV_LPIT,      CAP_SRC },
     /* 仅门控类 */
     [HAL_CLOCK_PORTA]     = { CLOCKDRV_PORTA,     CAP_GATE },
     [HAL_CLOCK_PORTB]     = { CLOCKDRV_PORTB,     CAP_GATE },

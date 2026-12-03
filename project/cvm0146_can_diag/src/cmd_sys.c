@@ -11,7 +11,6 @@
 #include "hal_irq.h"
 #include "hal_power.h"
 #include "hal_systick.h"
-#include "hal_timer.h"
 #include "hal_wdg.h"
 
 /* 由 main.c 维护。 */
@@ -33,7 +32,6 @@ static int cmd_sys(int argc, char *argv[])
 {
     uint32_t core_hz = 0U;
     uint32_t apb_hz = 0U;
-    hal_timer_counter_info_t tb;
 
     (void)argv;
 
@@ -41,18 +39,14 @@ static int cmd_sys(int argc, char *argv[])
         hal_sh_print("uptime = %u ms\r\n", (unsigned)time_now_ms());
         return 0;
     }
-    /* 关中断忙等：验证权威时基不依赖中断调度（TIM-05）。 */
+    /* 关中断忙等：暴露单一时基的固有特性——中断被屏蔽期间不累加毫秒。 */
     if ((argc == 3) && (argv[1][0] == 'b')) {
         uint32_t busy_ms = parse_u32(argv[2]);
-        time_ms_t t0;
+        time_ms_t t0 = time_now_ms();
 
-        time_update();
-        t0 = time_now_ms();
         hal_irq_critical_enter();
         hal_systick_delay_us(busy_ms * 1000U);
         hal_irq_critical_exit();
-        /* 与 Runtime 同一上下文，先采样一次才能看到忙等期间的时间。 */
-        time_update();
         hal_sh_print("busy %u ms, irq off: delta = %u ms\r\n",
                      (unsigned)busy_ms, (unsigned)(time_now_ms() - t0));
         return 0;
@@ -62,14 +56,7 @@ static int cmd_sys(int argc, char *argv[])
         return 0;
     }
 
-    if (hal_timer_timebase_get_info(&tb) == HAL_OK) {
-        hal_sh_print("timebase  = timer %u Hz / %u bit\r\n",
-                     (unsigned)tb.freq_hz, (unsigned)tb.counter_bits);
-        hal_sh_print("wrap      = %u s\r\n",
-                     (unsigned)((uint64_t)4294967296ULL / tb.freq_hz));
-    } else {
-        hal_sh_print("timebase  = unavailable\r\n");
-    }
+    hal_sh_print("timebase  = SysTick 1 ms (single reference)\r\n");
 #if defined(CONFIG_BAREMETAL)
     {
         hal_reset_info_t ri;

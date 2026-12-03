@@ -43,10 +43,13 @@ void hal_systick_delay_ms(uint32_t delay_ms)
 
 #include "core_time.h"
 
-/* SysTick 只负责调度节拍与 WFI 唤醒，不累计权威时间。
- * 毫秒时间来自 hal_timer 的自由运行计数，见 core/core_time.c。 */
+/* SysTick 是裸机唯一时基：既是调度节拍也累加毫秒。
+ * 中断被屏蔽或 CPU 进 STOP 期间不累加，这是单一时基的固有代价。 */
+static uint32_t tick_period_ms;
+
 void SysTick_Handler(void)
 {
+    time_tick(tick_period_ms);
 }
 
 int hal_systick_init(uint32_t core_clock_hz, uint32_t period_ms)
@@ -57,6 +60,7 @@ int hal_systick_init(uint32_t core_clock_hz, uint32_t period_ms)
         (scaled % 1000U != 0U)) {
         return -1;
     }
+    tick_period_ms = period_ms;
     core_hz = core_clock_hz;
     return (SysTick_Config((uint32_t)cycles) == 0U) ? 0 : -1;
 }
