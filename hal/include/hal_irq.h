@@ -96,6 +96,14 @@ void hal_irq_critical_enter(void);
 void hal_irq_critical_exit(void);
 
 /**
+ * @brief 优先级分组是否在 NVIC 位宽允许范围内
+ * @retval true  配置合法
+ * @retval false PRIGROUP 超出 __NVIC_PRIO_BITS - 1，写入硬件后行为不确定
+ * @note  只报告不修正：分组决定了全部中断的抢占关系，静默改变会掩盖真实问题。
+ */
+bool hal_irq_prio_group_valid(void);
+
+/**
  * @brief 使能指定中断(薄转发)
  * @param[in] irqn 非负 IRQn 枚举值
  */

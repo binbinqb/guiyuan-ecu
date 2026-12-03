@@ -26,7 +26,11 @@
 
 /* ── 局部定义 ─────────────────────────────────────────────── */
 
-/** @brief 优先级分组: 3 位全抢占 + 0 位子优先（AIRCR PRIGROUP 字段值 = 4） */
+/** @brief 优先级分组: 3 位全抢占 + 0 位子优先（AIRCR PRIGROUP 字段值 = 4）
+ *  @warning PRIGROUP 的含意是"用作子优先级的位数"，合法上限为
+ *           __NVIC_PRIO_BITS - 1。本芯片若确为 3 位实现，则 4 越界，
+ *           需按手册核实后改为 0 并复核 cfg_irq 的 preempt 分配。
+ *           是否越界由 hal_irq_prio_group_valid() 暴露，不做静默修正。 */
 #define HAL_IRQ_PRIO_GROUP   (4U)
 
 #if defined(CONFIG_FREERTOS)
@@ -146,4 +150,12 @@ void hal_irq_disable(uint16_t irqn)
 void hal_irq_clear_pending(uint16_t irqn)
 {
     IrqDrv_ClearPending(irqn);
+}
+
+/** @brief 优先级分组是否在硬件位宽内(接口见 hal_irq.h)
+ *  @details PRIGROUP 表示子优先级位数，上限为 __NVIC_PRIO_BITS - 1。
+ *           越界值写入 AIRCR 后行为不确定，这里只报告不修正。 */
+bool hal_irq_prio_group_valid(void)
+{
+    return (HAL_IRQ_PRIO_GROUP < (uint32_t)__NVIC_PRIO_BITS);
 }
