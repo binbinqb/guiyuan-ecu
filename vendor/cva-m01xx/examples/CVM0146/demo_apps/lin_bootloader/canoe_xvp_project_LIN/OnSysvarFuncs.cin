@@ -1,0 +1,103 @@
+/*@!Encoding:1252*/
+includes
+{
+
+}
+
+variables
+{
+}
+/* 
+on sysvar Settings::NADofSubNode
+{
+  gNodeAddress = (dword)sysvar::Settings::NADofSubNode;
+  write("gNodeAddress is %x",sysvar::Settings::NADofSubNode);
+}
+
+ */
+
+on sysvar sysvar::Settings::NADofSubNode
+{
+ gNodeAddress = @this;
+ /* LINtp_SetNAD(gNodeAddress); */
+ write("Changed Node Adress to: 0x%x", gNodeAddress);
+}
+
+on sysvar File_Path::file_flashDriverPath
+{
+  updateFlashDriver = File_FlashDriverScan();
+}
+
+on sysvar File_Path::file_appCodePath
+{
+  updateAppData = File_AppDataScan();
+}
+
+
+on sysvar_update Button_Event::btn_EmergeBoot
+{
+  if(@this == 1)
+  {
+    if(bootEmergencyInfo.emergeBootReq == E_EMERGE_BOOT_ST_IDLE)
+    {
+      bootEmergencyInfo.emergeBootBtnPressTimeCnt = 0;
+      bootEmergencyInfo.emergencyBootReqPeriodCnt = 0;
+      bootEmergencyInfo.emergeBootReq = E_EMERGE_BOOT_ST_REQ;
+      setTimer(task1msTimer, 1);
+    }
+  }
+  else
+  {
+    if(bootEmergencyInfo.emergeBootReq != E_EMERGE_BOOT_ST_ACTIVE)
+    {
+      bootEmergencyInfo.emergeBootReq = E_EMERGE_BOOT_ST_IDLE;
+      bootEmergencyInfo.emergeBootBtnPressTimeCnt = 0;
+      bootEmergencyInfo.emergencyBootReqPeriodCnt = 0;
+      bootEmergencyInfo.emergencyBootReqRetryCnt = 0;
+    }
+  }
+}
+
+on sysvar_update Button_Event::btn_StartBootloader
+{
+  if(@this == 1)
+  {
+    if(startDownloadRequest == 0)
+    {
+      startDownloadRequest = 1;
+      cmdPollingCnt = 400;
+      if(updateFlashDriver == 0)
+      {
+        updateFlashDriver = File_FlashDriverScan();
+      }
+      
+      if(updateAppData == 0)
+      {
+        updateAppData = File_AppDataScan();
+      }
+      
+      if((updateFlashDriver != 0) && (updateAppData != 0))
+      {
+        Bootloader_Init();
+        Display_ClearAll();
+        setTimer(task1sTimer,1);
+        setTimer(task1msTimer, 1);
+        
+        gBootCb.bootMainState = E_BOOT_STATE_PREPROGRAM;
+        gBootCb.bootSubState = E_BOOT_SUBSTATE_NONE;
+        //  // Display_OutputView("开始ECU刷写流程......");
+      }
+      else
+      {
+        //  // Display_OutputView("请先选择正确的flash driver和AppData...");
+      }
+    }
+    else
+    {
+      startDownloadRequest = 0;
+      Bootloader_Init();
+      Display_ClearAll();
+      //  // Display_OutputView("停止ECU刷写流程'');;
+    }
+  }
+}

@@ -1,0 +1,238 @@
+/*@!Encoding:1252*/
+includes
+{
+
+}
+
+variables
+{
+}
+
+void LinTp_ComInit(void)
+{
+  // write("linSetChecksumModel");
+  // linSetChecksumModel(0x3C,1);
+  setBusContext(linBusContext);
+  linChangeSchedTable(MasterReq);
+  
+}
+
+void LinTp_TxReq(byte txMsg[], int txByteNums)
+{
+  Bootloader_SetEcuResp(E_BOOT_CMD_OP_IDLE);
+  udsInfo.currentSid = txMsg[0];
+  udsInfo.routineResult = 0xFF;
+  memcpy(udsInfo.txCmdDataBuffer, txMsg, txByteNums);
+  // CanTpSendData(tpHandle, txMsg, txByteNums);
+  LINtp_DataReq(txMsg, txByteNums, gNodeAddress);
+  // write("LinTp_TxReq LINtp_DataReq");
+  Bootloader_SetEcuResp(E_BOOT_CMD_OP_REQ);
+}
+
+/* Call back function by osek-tp */
+/* After Tx successfully, osek-tp will call this function */
+void CanTp_SendCon(long connHandle, dword count)
+{
+  //write("Transmission of %d byte on connection %d successful", count, connHandle);
+}
+
+/* */
+void CanTp_FirstFrameInd(long connHandle, dword length)
+{
+  //write("Peer has started transfer of %d byte on connection %d", length, connHandle);
+}
+
+
+void  LINtp_DataInd( long count, DWORD nad)
+{
+  BYTE rxBuffer[4095];
+
+  // write( "%s: LINtp_DataInd(%d, 0x%x)", gECU, count, nad);
+//  BYTE i=0;
+  LINtp_GetRxData(rxBuffer, count);
+  // write("LINtp_GetRxData(rxBuffer, count);");
+  LINTp_ReceptionDeal(rxBuffer,count);
+  // for(index=0;index<count;index++)
+  // {
+  //   write("rxBuffer array is %X \n",rxBuffer[index]);
+  // }
+  linChangeSchedTable(MasterReq);
+  // write("linChangeSchedTable(Send);");
+  // write( "%s: LINtp_DataInd(%d, 0x%x)", gECU, count, nad);
+  
+  // setBusContext(canBusContext);
+  // CanTpSendData(gCanTPHandle, rxBuffer, count);
+}
+
+/* After received message, osek-tp will call this function */
+// void CanTp_ReceptionInd(long connHandle, byte data[])
+ void LINTp_ReceptionDeal(byte data[],long count)
+{
+  int byteNum = 0, i = 0;
+  byte blocksizeByteNums = 0;
+  byteNum=count;
+  // byteNum = elCount(data);
+  // write("LINTp_ReceptionDeal ");
+  if(byteNum > 0)
+  {
+    memcpy(udsInfo.rxCmdDataBuffer, data, byteNum);
+    // write("data[0] currentSid is %x",data[0]);
+    // write("currentSid is %x",udsInfo.currentSid);
+    if(data[0] == (udsInfo.currentSid + 0x40))
+    {  
+      // write("gBootCb.bootMainState is %d",gBootCb.bootMainState);
+      // write("bootEmergencyInfo.emergeBootReq is %d",bootEmergencyInfo.emergeBootReq);
+      if((gBootCb.bootMainState > E_BOOT_STATE_INIT) ||
+        (bootEmergencyInfo.emergeBootReq >= E_EMERGE_BOOT_ST_ACTIVE))
+      {
+        udsInfo.waitForResponseTimeCnt = 0;
+        Bootloader_SetEcuResp(E_BOOT_CMD_OP_RESP);
+        // write("Bootloader_SetEcuResp(E_BOOT_CMD_OP_RESP);");
+      }
+      
+      switch(udsInfo.currentSid)
+      {
+        case 0x27:
+          if(data[1] == udsInfo.txCmdDataBuffer[1])
+          {
+            byte i = 0;
+            
+            for(i = 0; i< 4; i++)
+            {
+              udsInfo.seed[0] = data[2+i];
+            }
+          }
+          break;
+          
+        case 0x31:
+          if(data[1] == 0x01)
+          {
+            udsInfo.routineResult = E_ROUTINE_RESULT_DOING;
+          }
+          else if(data[1] == 0x03)
+          {
+            udsInfo.routineResult = data[4];
+          }
+          break;
+          
+        case 0x34:
+          blocksizeByteNums = ((data[1] >> 4) & 0x0F);
+          if((blocksizeByteNums < 4) && (blocksizeByteNums > 0))
+          {
+            byte i = 0;
+            
+            for(i = 0; i< blocksizeByteNums; i++)
+            {
+              gBootCb.pgmInfo.pgmBlockSize |= data[2 + i];
+              gBootCb.pgmInfo.pgmBlockSize <<= (8*(blocksizeByteNums - i - 1));
+              
+            }
+          }
+          break;
+          
+        default:
+          break;
+      }
+    }
+    else
+    {
+      if(data[0] == 0x7F)
+      {
+        #if 0
+        switch(data[1])
+        {
+          case E_UDS_NRC_SERVICE_NOT_SUPPORTED_IN_ACTIVE_SESSION:
+             Display_OutputView("SERVICE_NOT_SUPPORTED_IN_ACTIVE_SESSION");
+            break;
+            
+          case E_UDS_NRC_GENERAL_REJECT:
+             Display_OutputView("GENERAL_REJECT");
+            break;
+            
+          case E_UDS_NRC_SERVICE_NOT_SUPPORTED:
+            Display_OutputView("SERVICE_NOT_SUPPORTED");
+            break;
+            
+          case E_UDS_NRC_SUBFUNCTION_NOT_SUPPORTED:
+            Display_OutputView("SUBFUNCTION_NOT_SUPPORTED");
+            break;
+            
+          case E_UDS_NRC_INVALID_MESSAGE_LENGTH_OR_FORMAT:
+            Display_OutputView("INVALID_MESSAGE_LENGTH_OR_FORMAT");
+            break;
+            
+          case E_UDS_NRC_RESPONSE_TOO_LONG:
+            Display_OutputView("RESPONSE_TOO_LONG");
+            break;
+            
+          case E_UDS_NRC_CONDITIONS_NOT_CORRECT:
+            Display_OutputView("CONDITIONS_NOT_CORRECT");
+            break;
+            
+          case E_UDS_NRC_REQUEST_SEQUENCE_ERROR:
+            Display_OutputView("REQUEST_SEQUENCE_ERROR");
+            break;
+            
+          case E_UDS_NRC_REQUEST_OUT_OF_RANGE:
+            Display_OutputView("REQUEST_OUT_OF_RANGE");
+            break;
+            
+          case E_UDS_NRC_SECURITY_ACCESS_DENIED:
+            Display_OutputView("SECURITY_ACCESS_DENIED");
+            break;
+            
+          case E_UDS_NRC_INVALID_KEY:
+            Display_OutputView("INVALID_KEY");
+            break;
+            
+          case E_UDS_NRC_EXCEEDED_NUMBER_OF_ATTEMPTS:
+            Display_OutputView("EXCEEDED_NUMBER_OF_ATTEMPTS");
+            break;
+            
+          case E_UDS_NRC_REQUIRED_TIME_DELAY_NOT_EXPIRED:
+            Display_OutputView("REQUIRED_TIME_DELAY_NOT_EXPIRED");
+            break;
+            
+          case E_UDS_NRC_UPLOAD_DOWNNLOAD_NOT_ACCEPTED:
+            Display_OutputView("UPLOAD_DOWNNLOAD_NOT_ACCEPTED");
+            break;
+            
+          case E_UDS_NRC_TRANSFER_DATA_SUSPENDED:
+            Display_OutputView("TRANSFER_DATA_SUSPENDED");
+            break;
+            
+          case E_UDS_NRC_GENERAL_PROGRAMMING_FAILURE:
+            Display_OutputView("GENERAL_PROGRAMMING_FAILURE");
+            break;
+            
+          case E_UDS_NRC_WRONG_BLOCK_SEQUENCE_COUNTER:
+            Display_OutputView("WRONG_BLOCK_SEQUENCE_COUNTER");
+            break;
+            
+          case E_UDS_NRC_SERVICE_BUSY:
+            Display_OutputView("SERVICE_BUSY");
+            break;
+            
+          case E_UDS_NRC_SUBFUNC_NOT_SUPPORTED_IN_ACTIVE_SESSION:
+            Display_OutputView("SUBFUNC_NOT_SUPPORTED_IN_ACTIVE_SESSION");
+            break;
+            
+          default:
+            break;
+        }
+        #endif
+        gBootCb.bootSubState = E_BOOT_SUBSTATE_ERR;
+        gBootCb.bootMainState = E_BOOT_STATE_END;
+      }
+    }
+  }
+  
+// #if 0 
+//   write(" Received %d byte on connection %d: [%02x] ...",elCount(data), connHandle, data[0]);
+// #endif
+}
+
+
+
+
+

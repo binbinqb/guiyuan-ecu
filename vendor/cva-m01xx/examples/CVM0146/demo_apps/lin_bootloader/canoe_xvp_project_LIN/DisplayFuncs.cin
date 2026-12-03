@@ -1,0 +1,37 @@
+/*@!Encoding:1252*/
+includes
+{
+
+}
+
+variables
+{
+}
+void Display_UpdateResult(enum E_TrueTable result)
+{
+  int test2;
+  @Display_UI::led_ResultDisplay = result;
+}
+
+void Display_UpdateProgress(byte progress)
+{
+  @Display_UI::pgb_BootProcess = progress;
+}
+
+void Display_UpdateRunTime(int runTime)
+{
+  @Display_UI::lcd_TimeRunningCnt += runTime;
+}
+
+void Display_OutputView(char str[])
+{
+  putValueToControl("CVA_BootloaderTool","CAPL Output View_Trace", str);
+  putValueToControl("CVA_BootloaderTool","CAPL Output View_Trace", "\r");
+}
+
+void Display_ClearAll(void)
+{
+  @Display_UI::pgb_BootProcess = 0;
+  @Display_UI::lcd_TimeRunningCnt = 0;
+  @Display_UI::led_ResultDisplay = 0;
+}

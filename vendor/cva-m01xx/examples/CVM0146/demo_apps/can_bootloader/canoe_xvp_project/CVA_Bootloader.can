@@ -1,0 +1,2346 @@
+/*@!Encoding:936*/
+includes
+{
+  #pragma library (".\osek_tp.dll")
+}
+
+variables
+{
+  msTimer task1msTimer;
+  timer task1sTimer;
+  message 0x732 eol_PhyReqMsg;
+  message 0x7DF eol_FuncReqMsg;
+  message 0x7B2 ecu_RespMsg;
+  long tpHandle;
+  const dword DiagTxMsgId = 0x732;
+  const dword DiagRxMsgId = 0x7B2;
+  const byte tpPadding = 0x55;
+  const long tpResponseTimeOut = 5000; /* 5s */
+  
+  const long sidEraseReq = 0xFD01;
+  const long sidFlashDriverCheck = 0xFD02;
+  const long sidDataValidity = 0xFD03;
+  const long sidDataVerifyDependence = 0xFD04;
+  const long emergencyBootBtnPressTimeDuration = 3000; /* ms */
+  const byte emergencyBootReqPeriod = 4; /* ms */
+  const long emergencyBootReqRetryCntMax = 1000;
+  const byte AppJumpToBootDuration = 30; /* ms */
+  enum E_StdRtn {
+    E_STD_RTN_OK = 0,
+    E_STD_RTN_NG,
+    
+    E_STD_RTN_NUM
+  };
+  
+  enum E_TrueTable {
+    E_FALSE = 0,
+    E_TRUE
+  };
+  
+  enum E_BootCmdOpState {
+    E_BOOT_CMD_OP_IDLE = 0,
+    E_BOOT_CMD_OP_REQ,
+    E_BOOT_CMD_OP_RESP
+  };
+  
+  enum E_FileType{
+    E_FILE_TYPE_NONE = 0,
+    E_FILE_TYPE_SX,
+    E_FILE_TYPE_HEX,
+    E_FILE_TYPE_BIN,
+    
+    E_FILE_TYPE_NUM
+  };
+  
+  enum E_PgmObject {
+    E_PGM_OBJECT_NONE = 0,
+    E_PGM_OBJECT_FLASH_DRIVER,
+    E_PGM_OBJECT_APP,
+    E_PGM_OBJECT_DATA,
+    
+    E_PGM_OBJUECT_NUM
+  }; 
+  
+  enum E_BootState{
+    E_BOOT_STATE_INIT = 0,
+    E_BOOT_STATE_PREPROGRAM,
+    E_BOOT_STATE_PGM,
+    E_BOOT_STATE_POST_PGM,
+    E_BOOT_STATE_END,
+    
+    E_BOOT_STATE_NUM
+  };
+  
+  enum E_BootSubState {
+    E_BOOT_SUBSTATE_NONE = 0,
+    E_BOOT_SUBSTATE_EXTEND_SESSION,
+    E_BOOT_SUBSTATE_TEST_PRESENT,
+    E_BOOT_SUBSTATE_DISABLE_DTC,
+    E_BOOT_SUBSTATE_DISABLE_COM,
+    E_BOOT_SUBSTATE_PGM_SESSION,
+    E_BOOT_SUBSTATE_SECURITY_SEED_REQ,
+    E_BOOT_SUBSTATE_SECURITY_KEY,
+    E_BOOT_SUBSTATE_ERASE_REQ,
+    E_BOOT_SUBSTATE_ERASE_RESULT,
+    E_BOOT_SUBSTATE_DOWNLOAD_REQ,
+    E_BOOT_SUBSTATE_TRANSFER_DATA,
+    E_BOOT_SUBSTATE_TRANSFER_EXIT,
+    E_BOOT_SUBSTATE_FLASHDRIVER_CHECK_START,
+    E_BOOT_SUBSTATE_FLASHDRIVER_CHECK_RESULT,
+    E_BOOT_SUBSTATE_VALIDIFY_START,
+    E_BOOT_SUBSTATE_VALIDIFY_RESULT,
+    E_BOOT_SUBSTATE_VERIFY_DEPENDENCY_START,
+    E_BOOT_SUBSTATE_VERIFY_DEPENDENCY_RESULT,
+    E_BOOT_SUBSTATE_RESET,
+    E_BOOT_SUBSTATE_END,
+    E_BOOT_SUBSTATE_ERR,
+    
+    E_BOOT_SUBSTATE_NUM
+  };
+  
+  enum E_RoutineResult {
+    E_ROUTINE_RESULT_NONE = 0,
+    E_ROUTINE_RESULT_OK,
+    E_ROUTINE_RESULT_DOING,
+    E_ROUTINE_RESULT_ERR
+  };
+  
+  enum E_EmergeBootSt {
+    E_EMERGE_BOOT_ST_IDLE = 0,
+    E_EMERGE_BOOT_ST_REQ,
+    E_EMERGE_BOOT_ST_ACTIVE,
+    E_EMERGE_BOOT_ST_NG,
+    E_EMERGE_BOOT_ST_END
+  };
+  
+  struct T_BootEmergencyInfo {
+    enum E_EmergeBootSt emergeBootReq ;
+    int emergeBootBtnPressTimeCnt;
+    byte emergencyBootReqPeriodCnt;
+    long emergencyBootReqRetryCnt;
+  };
+
+  struct T_BootPgmInfo {
+    long pgmStartAddr;
+    long pgmSize;
+    long pgmCnt;
+    byte pgmSn;
+    int pgmBlockSize;
+  };
+  
+  struct T_FileDataInfo{
+     long flashDrvStartAddr;
+     long flashDrvSize;
+     byte flashDrvData[0x1FFF]; /* 8KBytes */
+     long flashDrvCrc;
+    
+     long appCodeStartAddr;
+     long appCodeSize;
+     byte appCodeData[0xFFFFF]; /* 1MBytes */
+     long appCodeCrc;
+    
+     long calibrationDataStartAddr;
+     long calibrationDataSize;
+     byte calibrationData[0x1FFF]; /* 8KBytes */
+     long calibrationDataCrc;
+     
+  };
+  
+  struct T_BootCb {
+    enum E_BootState bootMainState;
+    enum E_BootSubState bootSubState;
+    struct T_BootPgmInfo pgmInfo;
+    enum E_PgmObject pgmObject;
+    enum E_BootCmdOpState bootCmdOpState;
+    long timeOutCnt;
+    long waitTimeCnt;
+  };
+  
+  enum E_UdsNrcCode {
+      E_UDS_NRC_GENERAL_REJECT                          = 0x10,
+      E_UDS_NRC_SERVICE_NOT_SUPPORTED                   = 0x11,
+      E_UDS_NRC_SUBFUNCTION_NOT_SUPPORTED               = 0x12,
+      E_UDS_NRC_INVALID_MESSAGE_LENGTH_OR_FORMAT        = 0x13,
+      E_UDS_NRC_RESPONSE_TOO_LONG                       = 0x14,
+      E_UDS_NRC_CONDITIONS_NOT_CORRECT                  = 0x22,
+      E_UDS_NRC_REQUEST_SEQUENCE_ERROR                  = 0x24,
+      E_UDS_NRC_REQUEST_OUT_OF_RANGE                    = 0x31,
+      E_UDS_NRC_SECURITY_ACCESS_DENIED                  = 0x33,
+      E_UDS_NRC_INVALID_KEY                             = 0x35,
+      E_UDS_NRC_EXCEEDED_NUMBER_OF_ATTEMPTS             = 0x36,
+      E_UDS_NRC_REQUIRED_TIME_DELAY_NOT_EXPIRED         = 0x37,
+      E_UDS_NRC_UPLOAD_DOWNNLOAD_NOT_ACCEPTED           = 0x70,
+      E_UDS_NRC_TRANSFER_DATA_SUSPENDED                 = 0x71,
+      E_UDS_NRC_GENERAL_PROGRAMMING_FAILURE             = 0x72,
+      E_UDS_NRC_WRONG_BLOCK_SEQUENCE_COUNTER            = 0x73,
+      E_UDS_NRC_SERVICE_BUSY                            = 0x78,
+      E_UDS_NRC_SUBFUNC_NOT_SUPPORTED_IN_ACTIVE_SESSION = 0x7E,
+      E_UDS_NRC_SERVICE_NOT_SUPPORTED_IN_ACTIVE_SESSION = 0x7F
+  };
+  
+  struct T_UdsInfo {
+    byte currentSid;
+    int waitForResponseTimeCnt;
+    byte seed[4];
+    byte securityKey[4];
+    byte txCmdDataBuffer[2064]; /* store cmd information */
+    byte rxCmdDataBuffer[2064]; /* store cmd information */
+    byte routineResult;
+  };
+  
+  struct T_FileDataInfo gFileDataInfo;
+  struct T_BootCb gBootCb;
+  struct T_UdsInfo udsInfo;
+  byte startDownloadRequest = 0;
+  byte updateFlashDriver = 0;
+  byte updateAppData = 0;
+  int cmdPollingCnt = 40; /* 100ms */
+  struct T_BootEmergencyInfo bootEmergencyInfo;
+  
+}
+
+void Display_UpdateResult(enum E_TrueTable result)
+{
+  @Display_UI::led_ResultDisplay = result;
+}
+
+void Display_UpdateProgress(byte progress)
+{
+  @Display_UI::pgb_BootProcess = progress;
+}
+
+void Display_UpdateRunTime(int runTime)
+{
+  @Display_UI::lcd_TimeRunningCnt += runTime;
+}
+
+void Display_OutputView(char str[])
+{
+  putValueToControl("CVA_BootloaderTool","CAPL Output View_Trace", str);
+  putValueToControl("CVA_BootloaderTool","CAPL Output View_Trace", "\r");
+}
+
+void Display_ClearAll(void)
+{
+  @Display_UI::pgb_BootProcess = 0;
+  @Display_UI::lcd_TimeRunningCnt = 0;
+  @Display_UI::led_ResultDisplay = 0;
+}
+
+enum E_FileType File_JudgeFileType(char filePathStr[])
+{
+  enum E_FileType rtn;
+  
+  if((strstr_regex(filePathStr, ".s19") != -1) ||
+    (strstr_regex(filePathStr, ".sx") != -1) ||
+    (strstr_regex(filePathStr, ".srec") != -1))
+  {
+    rtn = E_FILE_TYPE_SX ;
+  }
+  else if(strstr_regex(filePathStr, ".hex") != -1)
+  {
+    rtn = E_FILE_TYPE_HEX;
+  }
+  else if(strstr_regex(filePathStr, ".bin") != -1)
+  {
+     rtn = E_FILE_TYPE_BIN;
+  }
+  else
+  {
+    rtn = E_FILE_TYPE_NONE;
+  }
+  
+  return rtn;
+}
+
+byte File_CharConvertToHex(char ch)
+{
+    byte  val = 0;
+    if ( ch >= '0' && ch <= '9')
+    {
+      val = ch - '0';      
+    }
+    if ( ch >= 'a' && ch <= 'f')
+    {
+      val = (ch - 'a') + 10;      
+    }
+    if ( ch >= 'A' && ch <= 'F')
+    {
+      val = (ch - 'A') + 10;       
+    }
+    return val;
+}
+
+byte File_SxFileRead(enum E_PgmObject pgmObject, char filePath[])
+{
+  dword fileHandle;
+  byte readErrSt = 0;
+  
+  fileHandle = openFileRead(filePath, 0);
+  if(fileHandle != 0)
+  {
+    char lineString[128];
+    byte firstLineRead = 0;
+    
+    firstLineRead = 0;
+    readErrSt = 0;
+    
+    /* Filled the local data buffer with 0xFF */
+    if(pgmObject == E_PGM_OBJECT_FLASH_DRIVER)
+    {
+      long i = 0, dataBufferSize = 0;
+      
+      gFileDataInfo.flashDrvStartAddr = 0;
+      gFileDataInfo.flashDrvSize = 0;
+      dataBufferSize = elCount(gFileDataInfo.flashDrvData);
+      
+      for(i = 0; i< dataBufferSize; i++)
+      {
+        gFileDataInfo.flashDrvData[i] = 0xFF;
+      }
+    }
+    else if(pgmObject == E_PGM_OBJECT_APP)
+    {
+      long i = 0, dataBufferSize = 0;
+      
+      gFileDataInfo.appCodeStartAddr = 0;
+      gFileDataInfo.appCodeSize = 0;
+      dataBufferSize = elCount(gFileDataInfo.appCodeData);
+      
+      for(i = 0; i< dataBufferSize; i++)
+      {
+        gFileDataInfo.appCodeData[i] = 0xFF;
+      }
+    }
+    else
+    {
+      long i = 0, dataBufferSize = 0;
+      
+      gFileDataInfo.calibrationDataStartAddr = 0;
+      gFileDataInfo.calibrationDataSize = 0;
+      dataBufferSize = elCount(gFileDataInfo.calibrationData);
+      
+      for(i = 0; i< dataBufferSize; i++)
+      {
+        gFileDataInfo.calibrationData[i] = 0xFF;
+      }
+    }
+    
+    while((fileGetString(lineString, elCount(lineString), fileHandle) != 0) && (readErrSt == 0))
+    {
+      if(lineString[0] == 'S')
+      {
+        byte lineByteNums = 0;
+        byte x = 0;
+        
+        switch(lineString[1])
+        {
+          case '1':
+            if(firstLineRead == 0)
+            {
+              firstLineRead = 1;
+              /* Get the current line byte nums */
+              lineByteNums = File_CharConvertToHex(lineString[2]) * 0x10 + File_CharConvertToHex(lineString[3]);
+              
+              if(pgmObject == E_PGM_OBJECT_FLASH_DRIVER)
+              {
+                gFileDataInfo.flashDrvSize = 0;
+                gFileDataInfo.flashDrvStartAddr = 0;
+              }
+              else if(pgmObject == E_PGM_OBJECT_APP)
+              {
+                gFileDataInfo.appCodeSize = 0;
+                gFileDataInfo.appCodeStartAddr = 0;
+              }
+              else
+              {
+                gFileDataInfo.calibrationDataSize = 0;
+                gFileDataInfo.calibrationDataStartAddr = 0;
+              }
+              
+              /* Frome the first valid line to Get the start memory address */
+              if(pgmObject == E_PGM_OBJECT_FLASH_DRIVER)
+              {
+                gFileDataInfo.flashDrvStartAddr = File_CharConvertToHex(lineString[4]) * 0x1000 + File_CharConvertToHex(lineString[5]) * 0x100 + 
+                                             File_CharConvertToHex(lineString[6]) * 0x10 + File_CharConvertToHex(lineString[7]);
+              }
+              else if(pgmObject == E_PGM_OBJECT_APP)
+              {
+                gFileDataInfo.appCodeStartAddr = File_CharConvertToHex(lineString[4]) * 0x1000 + File_CharConvertToHex(lineString[5]) * 0x100 + 
+                                             File_CharConvertToHex(lineString[6]) * 0x10 + File_CharConvertToHex(lineString[7]);
+              }
+              else
+              {
+                gFileDataInfo.calibrationDataStartAddr = File_CharConvertToHex(lineString[4]) * 0x1000 + File_CharConvertToHex(lineString[5]) * 0x100 + 
+                                             File_CharConvertToHex(lineString[6]) * 0x10 + File_CharConvertToHex(lineString[7]); 
+              }
+            }
+            
+            /* Get the current line byte nums */
+            lineByteNums = File_CharConvertToHex(lineString[2]) * 0x10 + File_CharConvertToHex(lineString[3]);
+            
+            if(pgmObject == E_PGM_OBJECT_FLASH_DRIVER)
+            {
+              if((gFileDataInfo.flashDrvSize + lineByteNums - 3) > elCount(gFileDataInfo.flashDrvData))
+              {
+                Display_OutputView("当前读取的文件大小超出指定的范围！");
+                readErrSt = 1;
+                break;
+              }
+            }
+            else if(pgmObject == E_PGM_OBJECT_APP)
+            {
+              if((gFileDataInfo.appCodeSize + lineByteNums - 3) > elCount(gFileDataInfo.appCodeData))
+              {
+                Display_OutputView("当前读取的文件大小超出指定的范围！");
+                readErrSt = 1;
+                break;
+              }
+            }
+            else
+            {
+              if((gFileDataInfo.calibrationDataSize + lineByteNums - 3) > elCount(gFileDataInfo.calibrationData))
+              {
+                Display_OutputView("当前读取的文件大小超出指定的范围！");
+                readErrSt = 1;
+                break;
+              }
+            }
+            
+            for(x = 0; x < (lineByteNums - 3); x++)
+            {
+              if(pgmObject == E_PGM_OBJECT_FLASH_DRIVER)
+              {
+                gFileDataInfo.flashDrvData[gFileDataInfo.flashDrvSize++] = File_CharConvertToHex(lineString[x*2 + 8]) * 0x10 + File_CharConvertToHex(lineString[x*2 + 9]);
+              }
+              else if(pgmObject == E_PGM_OBJECT_APP)
+              {
+                gFileDataInfo.appCodeData[gFileDataInfo.appCodeSize++] = File_CharConvertToHex(lineString[x*2 + 8]) * 0x10 + File_CharConvertToHex(lineString[x*2 + 9]);
+              }
+              else
+              {
+                gFileDataInfo.calibrationData[gFileDataInfo.calibrationDataSize++] = File_CharConvertToHex(lineString[x*2 + 8]) * 0x10 + File_CharConvertToHex(lineString[x*2 + 9]);
+              }
+            }
+            break;
+            
+          case '2':
+            if(firstLineRead == 0)
+            {
+              firstLineRead = 1;
+
+              if(pgmObject == E_PGM_OBJECT_FLASH_DRIVER)
+              {
+                gFileDataInfo.flashDrvSize = 0;
+                gFileDataInfo.flashDrvStartAddr = 0;
+              }
+              else if(pgmObject == E_PGM_OBJECT_APP)
+              {
+                gFileDataInfo.appCodeSize = 0;
+                gFileDataInfo.appCodeStartAddr = 0;
+              }
+              else
+              {
+                gFileDataInfo.calibrationDataSize = 0;
+                gFileDataInfo.calibrationDataStartAddr = 0;
+              }
+              
+              if(pgmObject == E_PGM_OBJECT_FLASH_DRIVER)
+              {
+                /* Frome the first valid line to Get the start memory address */
+                gFileDataInfo.flashDrvStartAddr = File_CharConvertToHex(lineString[4]) * 0x100000 + File_CharConvertToHex(lineString[5]) * 0x10000 + 
+                                             File_CharConvertToHex(lineString[6]) * 0x1000 + File_CharConvertToHex(lineString[7]) * 0x100 + 
+                                             File_CharConvertToHex(lineString[8]) * 0x10 + File_CharConvertToHex(lineString[9]);
+              }
+              else if(pgmObject == E_PGM_OBJECT_APP)
+              {
+                /* Frome the first valid line to Get the start memory address */
+                gFileDataInfo.appCodeStartAddr = File_CharConvertToHex(lineString[4]) * 0x100000 + File_CharConvertToHex(lineString[5]) * 0x10000 + 
+                                             File_CharConvertToHex(lineString[6]) * 0x1000 + File_CharConvertToHex(lineString[7]) * 0x100 + 
+                                             File_CharConvertToHex(lineString[8]) * 0x10 + File_CharConvertToHex(lineString[9]);
+              }
+              else
+              {
+                /* Frome the first valid line to Get the start memory address */
+                gFileDataInfo.calibrationDataStartAddr = File_CharConvertToHex(lineString[4]) * 0x100000 + File_CharConvertToHex(lineString[5]) * 0x10000 + 
+                                             File_CharConvertToHex(lineString[6]) * 0x1000 + File_CharConvertToHex(lineString[7]) * 0x100 + 
+                                             File_CharConvertToHex(lineString[8]) * 0x10 + File_CharConvertToHex(lineString[9]);
+              }
+            }
+            
+            /* Get the current line byte nums */
+            lineByteNums = File_CharConvertToHex(lineString[2]) * 0x10 + File_CharConvertToHex(lineString[3]);
+
+            if(pgmObject == E_PGM_OBJECT_FLASH_DRIVER)
+            {
+              if((gFileDataInfo.flashDrvSize + lineByteNums - 4) > elCount(gFileDataInfo.flashDrvData))
+              {
+                Display_OutputView("当前读取的文件大小超出指定的范围！");
+                readErrSt = 1;
+                break;
+              }
+            }
+            else if(pgmObject == E_PGM_OBJECT_APP)
+            {
+              if((gFileDataInfo.appCodeSize + lineByteNums - 4) > elCount(gFileDataInfo.appCodeData))
+              {
+                Display_OutputView("当前读取的文件大小超出指定的范围！");
+                readErrSt = 1;
+                break;
+              }
+            }
+            else
+            {
+              if((gFileDataInfo.calibrationDataSize + lineByteNums - 4) > elCount(gFileDataInfo.calibrationData))
+              {
+                Display_OutputView("当前读取的文件大小超出指定的范围！");
+                readErrSt = 1;
+                break;
+              }
+            }
+            
+            for(x = 0; x < (lineByteNums - 4); x++)
+            {
+              if(pgmObject == E_PGM_OBJECT_FLASH_DRIVER)
+              {
+                gFileDataInfo.flashDrvData[gFileDataInfo.flashDrvSize++] = File_CharConvertToHex(lineString[x*2 + 10]) * 0x10 + File_CharConvertToHex(lineString[x*2 + 11]);
+              }
+              else if(pgmObject == E_PGM_OBJECT_APP)
+              {
+                gFileDataInfo.appCodeData[gFileDataInfo.appCodeSize++] = File_CharConvertToHex(lineString[x*2 + 10]) * 0x10 + File_CharConvertToHex(lineString[x*2 + 11]);
+              }
+              else
+              {
+                gFileDataInfo.calibrationData[gFileDataInfo.calibrationDataSize++] = File_CharConvertToHex(lineString[x*2 + 10]) * 0x10 + File_CharConvertToHex(lineString[x*2 + 11]);
+              }
+            }
+            break;
+            
+          case '3':
+            if(firstLineRead == 0)
+            {
+              firstLineRead = 1;
+              
+              /* Get the current line byte nums */
+              lineByteNums = File_CharConvertToHex(lineString[2]) * 0x10 + File_CharConvertToHex(lineString[3]);
+
+              if(pgmObject == E_PGM_OBJECT_FLASH_DRIVER)
+              {
+                gFileDataInfo.flashDrvSize = 0;
+                gFileDataInfo.flashDrvStartAddr = 0;
+              }
+              else if(pgmObject == E_PGM_OBJECT_APP)
+              {
+                gFileDataInfo.appCodeSize = 0;
+                gFileDataInfo.appCodeStartAddr = 0;
+              }
+              else
+              {
+                gFileDataInfo.calibrationDataSize = 0;
+                gFileDataInfo.calibrationDataStartAddr = 0;
+              }
+              
+              if(pgmObject == E_PGM_OBJECT_FLASH_DRIVER)
+              {
+                /* Frome the first valid line to Get the start memory address */
+                gFileDataInfo.flashDrvStartAddr = File_CharConvertToHex(lineString[4]) * 0x10000000 + File_CharConvertToHex(lineString[5]) * 0x1000000 + 
+                                             File_CharConvertToHex(lineString[6]) * 0x100000 + File_CharConvertToHex(lineString[7]) * 0x10000 + 
+                                             File_CharConvertToHex(lineString[8]) * 0x1000 + File_CharConvertToHex(lineString[9]) * 0x100 + 
+                                             File_CharConvertToHex(lineString[10]) * 0x10 + File_CharConvertToHex(lineString[11]);
+              }
+              else if(pgmObject == E_PGM_OBJECT_APP)
+              {
+                /* Frome the first valid line to Get the start memory address */
+                gFileDataInfo.appCodeStartAddr = File_CharConvertToHex(lineString[4]) * 0x10000000 + File_CharConvertToHex(lineString[5]) * 0x1000000 + 
+                                             File_CharConvertToHex(lineString[6]) * 0x100000 + File_CharConvertToHex(lineString[7]) * 0x10000 + 
+                                             File_CharConvertToHex(lineString[8]) * 0x1000 + File_CharConvertToHex(lineString[9]) * 0x100 + 
+                                             File_CharConvertToHex(lineString[10]) * 0x10 + File_CharConvertToHex(lineString[11]);
+              }
+              else
+              {
+                /* Frome the first valid line to Get the start memory address */
+                gFileDataInfo.calibrationDataStartAddr = File_CharConvertToHex(lineString[4]) * 0x10000000 + File_CharConvertToHex(lineString[5]) * 0x1000000 + 
+                                             File_CharConvertToHex(lineString[6]) * 0x100000 + File_CharConvertToHex(lineString[7]) * 0x10000 + 
+                                             File_CharConvertToHex(lineString[8]) * 0x1000 + File_CharConvertToHex(lineString[9]) * 0x100 + 
+                                             File_CharConvertToHex(lineString[10]) * 0x10 + File_CharConvertToHex(lineString[11]);
+              }
+            }
+
+            /* Get the current line byte nums */
+            lineByteNums = File_CharConvertToHex(lineString[2]) * 0x10 + File_CharConvertToHex(lineString[3]);
+
+            if(pgmObject == E_PGM_OBJECT_FLASH_DRIVER)
+            {
+              if((gFileDataInfo.flashDrvSize + lineByteNums - 5) > elCount(gFileDataInfo.flashDrvData))
+              {
+                Display_OutputView("当前读取的文件大小超出指定的范围！");
+                readErrSt = 1;
+                break;
+              }
+            }
+            else if(pgmObject == E_PGM_OBJECT_APP)
+            {
+              if((gFileDataInfo.appCodeSize + lineByteNums - 5) > elCount(gFileDataInfo.appCodeData))
+              {
+                Display_OutputView("当前读取的文件大小超出指定的范围！");
+                readErrSt = 1;
+                break;
+              }
+            }
+            else
+            {
+              if((gFileDataInfo.calibrationDataSize + lineByteNums - 5) > elCount(gFileDataInfo.calibrationData))
+              {
+                Display_OutputView("当前读取的文件大小超出指定的范围！");
+                readErrSt = 1;
+                break;
+              }
+            }
+            
+            for(x = 0; x < (lineByteNums - 5); x++)
+            {
+              if(pgmObject == E_PGM_OBJECT_FLASH_DRIVER)
+              {
+                gFileDataInfo.flashDrvData[gFileDataInfo.flashDrvSize++] = File_CharConvertToHex(lineString[x*2 + 12]) * 0x10 + File_CharConvertToHex(lineString[x*2 + 13]);
+              }
+              else if(pgmObject == E_PGM_OBJECT_APP)
+              {
+                gFileDataInfo.appCodeData[gFileDataInfo.appCodeSize++] = File_CharConvertToHex(lineString[x*2 + 12]) * 0x10 + File_CharConvertToHex(lineString[x*2 + 13]);
+              }
+              else
+              {
+                gFileDataInfo.calibrationData[gFileDataInfo.calibrationDataSize++] = File_CharConvertToHex(lineString[x*2 + 12]) * 0x10 + File_CharConvertToHex(lineString[x*2 + 13]);
+              }
+            }
+            break;
+            
+          default:
+            break;
+        }
+      }
+    }
+    
+    fileClose(fileHandle);
+  }
+  
+  return readErrSt;
+}
+
+byte File_HexFileRead(enum E_PgmObject pgmObject,char filePath[])
+{
+  dword fileHandle;
+  byte readErrSt = 0;
+  
+  fileHandle = openFileRead(filePath, 0);
+  if(fileHandle != 0)
+  {
+    char lineString[128];
+    byte firstLineRead = 0;
+    long offsetAddr = 0;
+    
+    offsetAddr = 0;
+    readErrSt = 0;
+    firstLineRead = 0;
+    
+    /* Filled the local data buffer with 0xFF */
+    if(pgmObject == E_PGM_OBJECT_FLASH_DRIVER)
+    {
+      long i = 0, dataBufferSize = 0;
+      
+      gFileDataInfo.flashDrvStartAddr = 0;
+      gFileDataInfo.flashDrvSize = 0;
+      dataBufferSize = elCount(gFileDataInfo.flashDrvData);
+      
+      for(i = 0; i< dataBufferSize; i++)
+      {
+        gFileDataInfo.flashDrvData[i] = 0xFF;
+      }
+    }
+    else if(pgmObject == E_PGM_OBJECT_APP)
+    {
+      long i = 0, dataBufferSize = 0;
+      
+      gFileDataInfo.appCodeStartAddr = 0;
+      gFileDataInfo.appCodeSize = 0;
+      dataBufferSize = elCount(gFileDataInfo.appCodeData);
+      
+      for(i = 0; i< dataBufferSize; i++)
+      {
+        gFileDataInfo.appCodeData[i] = 0xFF;
+      }
+    }
+    else
+    {
+      long i = 0, dataBufferSize = 0;
+      
+      gFileDataInfo.calibrationDataStartAddr = 0;
+      gFileDataInfo.calibrationDataSize = 0;
+      dataBufferSize = elCount(gFileDataInfo.calibrationData);
+      
+      for(i = 0; i< dataBufferSize; i++)
+      {
+        gFileDataInfo.calibrationData[i] = 0xFF;
+      }
+    }
+    
+    while((fileGetString(lineString, elCount(lineString), fileHandle) != 0) && (readErrSt == 0))
+    {
+      if(lineString[0] == ':')
+      {
+        byte currentLineByteLen = 0, lastLineByteLen = 0, x = 0;
+        byte dataRecordType = 0;
+        long currentStartAddress = 0, lastStartAddr = 0;
+        
+        lastLineByteLen = 0;
+        lastStartAddr = 0;
+        
+        dataRecordType = File_CharConvertToHex(lineString[7]) * 0x10 + File_CharConvertToHex(lineString[8]);
+        currentLineByteLen = File_CharConvertToHex(lineString[1]) * 0x10 + File_CharConvertToHex(lineString[2]);
+        
+        if(currentLineByteLen > 0)
+        {
+          currentStartAddress = File_CharConvertToHex(lineString[3]) * 0x1000 + File_CharConvertToHex(lineString[4]) * 0x100 + 
+                              File_CharConvertToHex(lineString[5]) * 0x10 + File_CharConvertToHex(lineString[6]);
+
+          currentStartAddress |= offsetAddr;
+        }
+        
+        switch(dataRecordType)
+        {
+          case 0x00:
+            if(firstLineRead == 0)
+            {
+              firstLineRead = 1;
+              
+              if(pgmObject == E_PGM_OBJECT_FLASH_DRIVER)
+              {
+                /* Frome the first valid line to Get the start memory address */
+                gFileDataInfo.flashDrvStartAddr = currentStartAddress;
+                gFileDataInfo.flashDrvSize = 0;
+              }
+              else if(pgmObject == E_PGM_OBJECT_APP)
+              {
+                /* Frome the first valid line to Get the start memory address */
+                gFileDataInfo.appCodeStartAddr = currentStartAddress;
+                gFileDataInfo.appCodeSize = 0;
+              }
+              else
+              {
+                /* Frome the first valid line to Get the start memory address */
+                gFileDataInfo.calibrationDataStartAddr = currentStartAddress;
+                gFileDataInfo.calibrationDataSize = 0;
+              }
+              
+              write(" start address: [%02x]: [%02x] ,[%02x], [%02x]...",gFileDataInfo.appCodeStartAddr, gFileDataInfo.appCodeSize, pgmObject, firstLineRead);
+            }
+            else
+            {
+              //write(" error start address: [%02x]: [%02x] ,[%02x], [%02x]...",gFileDataInfo.appCodeStartAddr, gFileDataInfo.appCodeSize, pgmObject, firstLineRead);
+              if(currentStartAddress >= (lastLineByteLen + lastStartAddr))
+              {
+                if(pgmObject == E_PGM_OBJECT_FLASH_DRIVER)
+                {
+                  /* Frome the first valid line to Get the start memory address */
+                  gFileDataInfo.flashDrvSize = currentStartAddress - gFileDataInfo.flashDrvStartAddr;
+                }
+                else if(pgmObject == E_PGM_OBJECT_APP)
+                {
+                  /* Frome the first valid line to Get the start memory address */
+                  gFileDataInfo.appCodeSize = currentStartAddress - gFileDataInfo.appCodeStartAddr;
+                }
+                else
+                {
+                  /* Frome the first valid line to Get the start memory address */
+                  gFileDataInfo.calibrationDataSize = currentStartAddress - gFileDataInfo.calibrationDataStartAddr;
+                }
+              }
+              else
+              {
+                Display_OutputView("当前读取的memory起始地址不是递增的趋势！");
+                break;
+              }
+            }
+            
+            if(pgmObject == E_PGM_OBJECT_FLASH_DRIVER)
+            {
+              if((gFileDataInfo.flashDrvSize + currentLineByteLen) > elCount(gFileDataInfo.flashDrvData))
+              {
+                Display_OutputView("当前读取的文件大小超出指定的范围！");
+                readErrSt = 1;
+                break;
+              }
+            }
+            else if(pgmObject == E_PGM_OBJECT_APP)
+            {
+              if((gFileDataInfo.appCodeSize + currentLineByteLen) > elCount(gFileDataInfo.appCodeData))
+              {
+                Display_OutputView("当前读取的文件大小超出指定的范围！");
+                readErrSt = 1;
+                break;
+              }
+            }
+            else
+            {
+              if((gFileDataInfo.calibrationDataSize + currentLineByteLen) > elCount(gFileDataInfo.calibrationData))
+              {
+                Display_OutputView("当前读取的文件大小超出指定的范围！");
+                readErrSt = 1;
+                break;
+              }
+            }
+            
+            for(x = 0; x < currentLineByteLen; x++)
+            {
+              if(pgmObject == E_PGM_OBJECT_FLASH_DRIVER)
+              {
+                gFileDataInfo.flashDrvData[gFileDataInfo.flashDrvSize++] = File_CharConvertToHex(lineString[x*2 + 9]) * 0x10 + File_CharConvertToHex(lineString[x*2 + 10]);
+              }
+              else if(pgmObject == E_PGM_OBJECT_APP)
+              {
+                gFileDataInfo.appCodeData[gFileDataInfo.appCodeSize++] = File_CharConvertToHex(lineString[x*2 + 9]) * 0x10 + File_CharConvertToHex(lineString[x*2 + 10]);
+              }
+              else
+              {
+                gFileDataInfo.calibrationData[gFileDataInfo.calibrationDataSize++] = File_CharConvertToHex(lineString[x*2 + 9]) * 0x10 + File_CharConvertToHex(lineString[x*2 + 10]);
+              }
+            }
+            
+            lastStartAddr = currentStartAddress;
+            lastLineByteLen = currentLineByteLen;
+            break;
+            
+          case 0x01:
+            /* file block end */
+            break;
+            
+          case 0x02:
+            offsetAddr = File_CharConvertToHex(lineString[9]) * 0x1000 + File_CharConvertToHex(lineString[10]) * 0x100 + 
+                               File_CharConvertToHex(lineString[11]) * 0x10 + File_CharConvertToHex(lineString[12]);
+            
+            offsetAddr = (offsetAddr << 4);
+            break;
+            
+          case 0x03:
+            break;
+            
+          case 0x04:
+            offsetAddr = File_CharConvertToHex(lineString[9]) * 0x1000 + File_CharConvertToHex(lineString[10]) * 0x100 + 
+                               File_CharConvertToHex(lineString[11]) * 0x10 + File_CharConvertToHex(lineString[12]);
+            
+            offsetAddr = (offsetAddr << 16);
+            break;
+            
+          default:
+            break;
+        }
+      }
+      else
+      {
+        Display_OutputView("当前读取的文件格式不是hex规范定义的！");
+        readErrSt = 1;
+      }
+    }
+     
+    fileClose(fileHandle);
+  }
+  
+  return readErrSt;
+}
+
+byte File_BinFileRead(enum E_PgmObject pgmObject,char filePath[])
+{
+  dword fileHandle;
+  byte readErrSt = 0;
+  
+#if 0 
+  fileHandle = openFileRead(filePath, 1);
+  if(fileHandle != 0)
+  {
+    /* Filled the local data buffer with 0xFF */
+    if(pgmObject == E_PGM_OBJECT_FLASH_DRIVER)
+    {
+      long i = 0, dataBufferSize = 0;
+      
+      gFileDataInfo.flashDrvStartAddr = 0;
+      gFileDataInfo.flashDrvSize = 0;
+      dataBufferSize = elCount(gFileDataInfo.flashDrvData);
+      
+      for(i = 0; i< dataBufferSize; i++)
+      {
+        gFileDataInfo.flashDrvData[i] = 0xFF;
+      }
+    }
+    else if(pgmObject == E_PGM_OBJECT_APP)
+    {
+      long i = 0, dataBufferSize = 0;
+      
+      gFileDataInfo.appCodeStartAddr = 0;
+      gFileDataInfo.appCodeSize = 0;
+      dataBufferSize = elCount(gFileDataInfo.appCodeData);
+      
+      for(i = 0; i< dataBufferSize; i++)
+      {
+        gFileDataInfo.appCodeData[i] = 0xFF;
+      }
+    }
+    else
+    {
+      long i = 0, dataBufferSize = 0;
+      
+      gFileDataInfo.calibrationDataStartAddr = 0;
+      gFileDataInfo.calibrationDataSize = 0;
+      dataBufferSize = elCount(gFileDataInfo.calibrationData);
+      
+      for(i = 0; i< dataBufferSize; i++)
+      {
+        gFileDataInfo.calibrationData[i] = 0xFF;
+      }
+    }
+    
+    if(pgmObject == E_PGM_OBJECT_FLASH_DRIVER)
+    {
+      gFileDataInfo.flashDrvSize = 
+      fileGetBinaryBlock(gFileDataInfo.flashDrvData,elcount(gFileDataInfo.flashDrvData),fileHandle);
+    }
+    else if(pgmObject == E_PGM_OBJECT_APP)
+    {
+      gFileDataInfo.appCodeSize = 
+      fileGetBinaryBlock(gFileDataInfo.flashDrvData,elcount(gFileDataInfo.appCodeData),fileHandle);
+    }
+    else
+    {
+      gFileDataInfo.calibrationDataSize = 
+      fileGetBinaryBlock(gFileDataInfo.flashDrvData,elcount(gFileDataInfo.calibrationData),fileHandle);
+    }
+    
+    fileClose(fileHandle);
+  }
+  
+#endif
+  return readErrSt;
+} 
+
+byte File_ParseCode(enum E_PgmObject pgmObject, enum E_FileType fileType, char filePath[])
+{
+  byte opSt = 0;
+  
+  dword fileHandle;
+  
+  switch(fileType)
+  {
+    case E_FILE_TYPE_SX:
+      opSt = File_SxFileRead(pgmObject,filePath);
+      break;
+      
+    case E_FILE_TYPE_HEX:
+      opSt = File_HexFileRead(pgmObject,filePath);
+      break;
+      
+    case E_FILE_TYPE_BIN:
+      opSt = File_BinFileRead(pgmObject,filePath);
+      break;
+      
+    default:
+      fileHandle = 0;
+      break;
+  }
+  
+  return opSt;
+}
+
+byte File_FlashDriverScan(void)
+{
+  byte readAction = 0;
+  enum E_FileType fileType;
+  sysvarString *pFilePath;
+  char filePathChar[200];
+  long copyBytes = 0;
+  
+  readAction = 0;
+  pFilePath = sysvar::File_Path::file_flashDriverPath;
+  copyBytes = sysGetVariableString(pFilePath, filePathChar,200);
+  fileType = File_JudgeFileType(filePathChar);
+  Display_OutputView("加载flash driver......");
+  if(fileType != E_FILE_TYPE_NONE)
+  {
+    if(File_ParseCode(E_PGM_OBJECT_FLASH_DRIVER, fileType, filePathChar) == 0)
+    {
+      File_ParseCode(E_PGM_OBJECT_FLASH_DRIVER, fileType, filePathChar);
+      /* Calculate data crc */
+      Display_OutputView("加载flash driver成功!");
+    }
+    else
+    {
+      Display_OutputView("加载flash driver失败!");
+    }
+    
+    readAction = 1;
+  }
+  else
+  {
+    Display_OutputView("加载flash driver失败!");
+    readAction = 0;
+  }
+  
+  return readAction;
+}
+
+byte File_AppDataScan(void)
+{
+  byte readAction = 0;
+  enum E_FileType fileType;
+  sysvarString *pFilePath;
+  char filePathChar[200];
+  long copyBytes = 0;
+  
+  readAction = 0;
+  pFilePath = sysvar::File_Path::file_appCodePath;
+  copyBytes = sysGetVariableString(pFilePath, filePathChar,200);
+  fileType = File_JudgeFileType(filePathChar);
+  /* Calculate data crc */
+    
+    
+  Display_OutputView("加载App code......");
+  if(fileType != E_FILE_TYPE_NONE)
+  {
+    File_ParseCode(E_PGM_OBJECT_APP, fileType, filePathChar);
+    Display_OutputView("加载App code成功!");
+    readAction = 1;
+  }
+  else
+  {
+    Display_OutputView("加载App code失败!");
+    readAction = 0;
+  }
+  
+  return readAction;
+}
+
+on sysvar File_Path::file_flashDriverPath
+{
+  updateFlashDriver = File_FlashDriverScan();
+}
+
+on sysvar File_Path::file_appCodePath
+{
+  updateAppData = File_AppDataScan();
+}
+
+
+on sysvar_update Button_Event::btn_EmergeBoot
+{
+  if(@this == 1)
+  {
+    if(bootEmergencyInfo.emergeBootReq == E_EMERGE_BOOT_ST_IDLE)
+    {
+      bootEmergencyInfo.emergeBootBtnPressTimeCnt = 0;
+      bootEmergencyInfo.emergencyBootReqPeriodCnt = 0;
+      bootEmergencyInfo.emergeBootReq = E_EMERGE_BOOT_ST_REQ;
+      setTimer(task1msTimer, 1);
+    }
+  }
+  else
+  {
+    if(bootEmergencyInfo.emergeBootReq != E_EMERGE_BOOT_ST_ACTIVE)
+    {
+      bootEmergencyInfo.emergeBootReq = E_EMERGE_BOOT_ST_IDLE;
+      bootEmergencyInfo.emergeBootBtnPressTimeCnt = 0;
+      bootEmergencyInfo.emergencyBootReqPeriodCnt = 0;
+      bootEmergencyInfo.emergencyBootReqRetryCnt = 0;
+    }
+  }
+}
+
+on sysvar_update Button_Event::btn_StartBootloader
+{
+  if(@this == 1)
+  {
+    if(startDownloadRequest == 0)
+    {
+      startDownloadRequest = 1;
+      cmdPollingCnt = 40;
+      if(updateFlashDriver == 0)
+      {
+        updateFlashDriver = File_FlashDriverScan();
+      }
+      
+      if(updateAppData == 0)
+      {
+        updateAppData = File_AppDataScan();
+      }
+      
+      if((updateFlashDriver != 0) && (updateAppData != 0))
+      {
+        Bootloader_Init();
+        Display_ClearAll();
+        setTimer(task1sTimer,1);
+        setTimer(task1msTimer, 1);
+        
+        gBootCb.bootMainState = E_BOOT_STATE_PREPROGRAM;
+        gBootCb.bootSubState = E_BOOT_SUBSTATE_NONE;
+        Display_OutputView("开始ECU刷写流程......");
+      }
+      else
+      {
+        Display_OutputView("请先选择正确的flash driver和AppData...");
+      }
+    }
+    else
+    {
+      startDownloadRequest = 0;
+      Bootloader_Init();
+      Display_ClearAll();
+      Display_OutputView("停止ECU刷写流程！");;
+    }
+  }
+}
+
+void CanTp_ComInit(void)
+{
+  if(tpHandle > 0)
+  {
+    CanTpCloseConnection(tpHandle);
+  }
+  
+  /* Standard frame id */
+  tpHandle = CanTpCreateConnection(0);
+  CanTpSetTxIdentifier(tpHandle, DiagTxMsgId);
+  CanTpSetRxIdentifier(tpHandle, DiagRxMsgId);
+  CanTpSetPadding(tpHandle, tpPadding);
+#if 0 /* If used canFD */
+  CanTpSetMaxCANFDFrameLength( tpHandle, 8);
+  CanTpSetBitRateSwitch(tpHandle, 1);
+  CanTpSetAcceptOtherMode(tpHandle, 2);
+#endif
+}
+
+void CanTp_TxReq(byte txMsg[], int txByteNums)
+{
+  Bootloader_SetEcuResp(E_BOOT_CMD_OP_IDLE);
+  udsInfo.currentSid = txMsg[0];
+  udsInfo.routineResult = 0xFF;
+  CanTpSendData(tpHandle, txMsg, txByteNums);
+  Bootloader_SetEcuResp(E_BOOT_CMD_OP_REQ);
+}
+
+/* Call back function by osek-tp */
+/* After Tx successfully, osek-tp will call this function */
+void CanTp_SendCon(long connHandle, dword count)
+{
+  //write("Transmission of %d byte on connection %d successful", count, connHandle);
+}
+
+/* */
+void CanTp_FirstFrameInd(long connHandle, dword length)
+{
+  //write("Peer has started transfer of %d byte on connection %d", length, connHandle);
+}
+
+/* After received message, osek-tp will call this function */
+void CanTp_ReceptionInd(long connHandle, byte data[])
+{
+  int byteNum = 0, i = 0;
+  byte blocksizeByteNums = 0;
+  
+  byteNum = elCount(data);
+  
+  if(byteNum > 0)
+  {
+    memcpy(udsInfo.rxCmdDataBuffer, data, byteNum);
+
+    if(data[0] == (udsInfo.currentSid + 0x40))
+    {
+      if((gBootCb.bootMainState > E_EMERGE_BOOT_ST_IDLE) ||
+        (bootEmergencyInfo.emergeBootReq >= E_EMERGE_BOOT_ST_ACTIVE))
+      {
+        udsInfo.waitForResponseTimeCnt = 0;
+        Bootloader_SetEcuResp(E_BOOT_CMD_OP_RESP);
+      }
+      
+      switch(udsInfo.currentSid)
+      {
+        case 0x27:
+          if(data[1] == udsInfo.txCmdDataBuffer[1])
+          {
+            byte i = 0;
+            
+            for(i = 0; i< 4; i++)
+            {
+              udsInfo.seed[0] = data[2+i];
+            }
+          }
+          break;
+          
+        case 0x31:
+          if(data[1] == 0x03)
+          {
+            udsInfo.routineResult = data[4];
+          }
+          break;
+          
+        case 0x34:
+          blocksizeByteNums = ((data[1] >> 4) & 0x0F);
+          if((blocksizeByteNums < 4) && (blocksizeByteNums > 0))
+          {
+            byte i = 0;
+            
+            for(i = 0; i< blocksizeByteNums; i++)
+            {
+              gBootCb.pgmInfo.pgmBlockSize |= data[2 + i];
+              gBootCb.pgmInfo.pgmBlockSize <<= (8*(blocksizeByteNums - i - 1));
+            }
+            
+            gBootCb.pgmInfo.pgmBlockSize -= 2;
+          }
+          break;
+          
+        default:
+          break;
+      }
+    }
+    else
+    {
+      if(data[0] == 0x7F)
+      {
+        #if 0
+        switch(data[1])
+        {
+          case E_UDS_NRC_SERVICE_NOT_SUPPORTED_IN_ACTIVE_SESSION:
+            Display_OutputView("SERVICE_NOT_SUPPORTED_IN_ACTIVE_SESSION");
+            break;
+            
+          case E_UDS_NRC_GENERAL_REJECT:
+            Display_OutputView("GENERAL_REJECT");
+            break;
+            
+          case E_UDS_NRC_SERVICE_NOT_SUPPORTED:
+            Display_OutputView("SERVICE_NOT_SUPPORTED");
+            break;
+            
+          case E_UDS_NRC_SUBFUNCTION_NOT_SUPPORTED:
+            Display_OutputView("SUBFUNCTION_NOT_SUPPORTED");
+            break;
+            
+          case E_UDS_NRC_INVALID_MESSAGE_LENGTH_OR_FORMAT:
+            Display_OutputView("INVALID_MESSAGE_LENGTH_OR_FORMAT");
+            break;
+            
+          case E_UDS_NRC_RESPONSE_TOO_LONG:
+            Display_OutputView("RESPONSE_TOO_LONG");
+            break;
+            
+          case E_UDS_NRC_CONDITIONS_NOT_CORRECT:
+            Display_OutputView("CONDITIONS_NOT_CORRECT");
+            break;
+            
+          case E_UDS_NRC_REQUEST_SEQUENCE_ERROR:
+            Display_OutputView("REQUEST_SEQUENCE_ERROR");
+            break;
+            
+          case E_UDS_NRC_REQUEST_OUT_OF_RANGE:
+            Display_OutputView("REQUEST_OUT_OF_RANGE");
+            break;
+            
+          case E_UDS_NRC_SECURITY_ACCESS_DENIED:
+            Display_OutputView("SECURITY_ACCESS_DENIED");
+            break;
+            
+          case E_UDS_NRC_INVALID_KEY:
+            Display_OutputView("INVALID_KEY");
+            break;
+            
+          case E_UDS_NRC_EXCEEDED_NUMBER_OF_ATTEMPTS:
+            Display_OutputView("EXCEEDED_NUMBER_OF_ATTEMPTS");
+            break;
+            
+          case E_UDS_NRC_REQUIRED_TIME_DELAY_NOT_EXPIRED:
+            Display_OutputView("REQUIRED_TIME_DELAY_NOT_EXPIRED");
+            break;
+            
+          case E_UDS_NRC_UPLOAD_DOWNNLOAD_NOT_ACCEPTED:
+            Display_OutputView("UPLOAD_DOWNNLOAD_NOT_ACCEPTED");
+            break;
+            
+          case E_UDS_NRC_TRANSFER_DATA_SUSPENDED:
+            Display_OutputView("TRANSFER_DATA_SUSPENDED");
+            break;
+            
+          case E_UDS_NRC_GENERAL_PROGRAMMING_FAILURE:
+            Display_OutputView("GENERAL_PROGRAMMING_FAILURE");
+            break;
+            
+          case E_UDS_NRC_WRONG_BLOCK_SEQUENCE_COUNTER:
+            Display_OutputView("WRONG_BLOCK_SEQUENCE_COUNTER");
+            break;
+            
+          case E_UDS_NRC_SERVICE_BUSY:
+            Display_OutputView("SERVICE_BUSY");
+            break;
+            
+          case E_UDS_NRC_SUBFUNC_NOT_SUPPORTED_IN_ACTIVE_SESSION:
+            Display_OutputView("SUBFUNC_NOT_SUPPORTED_IN_ACTIVE_SESSION");
+            break;
+            
+          default:
+            break;
+        }
+        #endif
+        gBootCb.bootSubState = E_BOOT_SUBSTATE_ERR;
+        gBootCb.bootMainState = E_BOOT_STATE_END;
+      }
+    }
+  }
+  
+#if 0 
+  write(" Received %d byte on connection %d: [%02x] ...",elCount(data), connHandle, data[0]);
+#endif
+}
+
+/* If error happend during connection, osek-tp will call this function */
+void CanTp_ErrorInd(long connHandle, long error)
+{
+#if 0
+  write(" Error %d for connection %d",error, connHandle);
+#endif
+}
+
+void Bootloader_Init(void)
+{
+  gBootCb.pgmInfo.pgmStartAddr = 0;
+  gBootCb.pgmInfo.pgmSize = 0;
+  gBootCb.pgmInfo.pgmCnt = 0;
+  gBootCb.pgmInfo.pgmSn = 0;
+  gBootCb.pgmObject = E_PGM_OBJECT_NONE;
+  
+  gBootCb.bootMainState = E_BOOT_STATE_INIT;
+  gBootCb.bootSubState = E_BOOT_SUBSTATE_NONE;
+  gBootCb.bootCmdOpState = E_BOOT_CMD_OP_IDLE;
+  gBootCb.timeOutCnt = 0;
+  
+  bootEmergencyInfo.emergeBootReq = E_EMERGE_BOOT_ST_IDLE;
+  bootEmergencyInfo.emergeBootBtnPressTimeCnt = 0;
+  bootEmergencyInfo.emergencyBootReqPeriodCnt = 0;
+  bootEmergencyInfo.emergencyBootReqRetryCnt = 0;
+  
+  udsInfo.currentSid = 0;
+  udsInfo.routineResult = E_ROUTINE_RESULT_NONE;
+  udsInfo.waitForResponseTimeCnt = 0;
+  CanTp_ComInit(); 
+}
+
+void Bootloader_SetEcuResp(enum E_BootCmdOpState runState)
+{
+  gBootCb.bootCmdOpState = runState;
+  gBootCb.timeOutCnt = 0;
+}
+
+enum E_BootCmdOpState Bootloader_GetEcuResp(void)
+{
+  return gBootCb.bootCmdOpState;
+}
+
+void Bootloader_TimingProcess(byte ms_period)
+{
+  /* wait for response from ECU if need ecu responsed */
+  if(Bootloader_GetEcuResp() == E_BOOT_CMD_OP_REQ)
+  {
+    gBootCb.timeOutCnt += ms_period;
+    if(gBootCb.timeOutCnt >= tpResponseTimeOut)
+    {
+      gBootCb.bootMainState = E_BOOT_STATE_END;
+      gBootCb.bootSubState = E_BOOT_SUBSTATE_ERR;
+      Bootloader_SetEcuResp(E_BOOT_CMD_OP_IDLE);
+    }
+  }
+  else
+  {
+    
+  }
+  
+  if(gBootCb.bootMainState != E_BOOT_STATE_END )
+  {
+    if(Bootloader_GetEcuResp() != E_BOOT_CMD_OP_RESP)
+    {
+      udsInfo.waitForResponseTimeCnt++;
+    }
+  }
+}
+
+void Bootloader_StatePrePgm(void)
+{
+  switch(gBootCb.bootSubState)
+  {
+    case E_BOOT_SUBSTATE_NONE:
+      if(Bootloader_GetEcuResp() == E_BOOT_CMD_OP_IDLE)
+      {
+        Uds_DiagSessionExtendRequest();
+        Bootloader_SetEcuResp(E_BOOT_CMD_OP_REQ);
+        gBootCb.bootSubState = E_BOOT_SUBSTATE_EXTEND_SESSION;
+        Display_OutputView("请求进入扩展会话模式...");
+      }
+      break;
+      
+    case E_BOOT_SUBSTATE_EXTEND_SESSION:
+      if(Bootloader_GetEcuResp() == E_BOOT_CMD_OP_RESP)
+      {
+        Display_OutputView("请求进入扩展会话模式成功！");
+        Uds_DiagTestPresent();
+        Bootloader_SetEcuResp(E_BOOT_CMD_OP_REQ);
+        gBootCb.bootSubState = E_BOOT_SUBSTATE_TEST_PRESENT;
+      }
+      break;
+      
+    case E_BOOT_SUBSTATE_TEST_PRESENT:
+      if(Bootloader_GetEcuResp() == E_BOOT_CMD_OP_RESP)
+      {
+        Uds_DiagDisableDtcRequest();
+        Bootloader_SetEcuResp(E_BOOT_CMD_OP_REQ);
+        gBootCb.bootSubState = E_BOOT_SUBSTATE_DISABLE_DTC;
+        Display_OutputView("请求关闭DTC诊断...");
+      }
+      break;
+      
+    case E_BOOT_SUBSTATE_DISABLE_DTC:
+      if(Bootloader_GetEcuResp() == E_BOOT_CMD_OP_RESP)
+      {
+        Display_OutputView("请求关闭DTC诊断成功！");
+        Uds_DiagDisableComRequest();
+        Bootloader_SetEcuResp(E_BOOT_CMD_OP_REQ);
+        gBootCb.bootSubState = E_BOOT_SUBSTATE_DISABLE_COM;
+        Display_OutputView("请求关闭通信...");
+      }
+      break;
+      
+    case E_BOOT_SUBSTATE_DISABLE_COM:
+      if(Bootloader_GetEcuResp() == E_BOOT_CMD_OP_RESP)
+      {
+        Display_OutputView("请求关闭通信成功！");
+        
+        Uds_DiagSessionPgmRequest();
+        Bootloader_SetEcuResp(E_BOOT_CMD_OP_REQ);
+        gBootCb.bootSubState = E_BOOT_SUBSTATE_PGM_SESSION;
+        Display_OutputView("请求进入编程模式...");
+      }
+      break;
+      
+    case E_BOOT_SUBSTATE_PGM_SESSION:
+      if(Bootloader_GetEcuResp() == E_BOOT_CMD_OP_RESP)
+      {
+        Bootloader_SetEcuResp(E_BOOT_CMD_OP_IDLE);
+        Display_OutputView("请求进入编程模式成功！");
+        udsInfo.waitForResponseTimeCnt = 0;
+      }
+      else
+      {
+        if(udsInfo.waitForResponseTimeCnt >= AppJumpToBootDuration)
+        {
+          udsInfo.waitForResponseTimeCnt = 0;
+          Uds_DiagSecuritySeedRequest();
+          Bootloader_SetEcuResp(E_BOOT_CMD_OP_REQ);
+          gBootCb.bootSubState = E_BOOT_SUBSTATE_SECURITY_SEED_REQ;
+          Display_OutputView("请求种子...");
+        }
+      }
+      
+    case E_BOOT_SUBSTATE_SECURITY_SEED_REQ:
+      if(Bootloader_GetEcuResp() == E_BOOT_CMD_OP_RESP)
+      {
+        Display_OutputView("请求种子成功！");
+        Uds_DiagSecurityKeyConfirmRequest();
+        Bootloader_SetEcuResp(E_BOOT_CMD_OP_REQ);
+        gBootCb.bootSubState = E_BOOT_SUBSTATE_SECURITY_KEY;
+        Display_OutputView("请求密钥确认...");
+      }
+      break;
+      
+    case E_BOOT_SUBSTATE_SECURITY_KEY:
+      if(Bootloader_GetEcuResp() == E_BOOT_CMD_OP_RESP)
+      {
+        Display_OutputView("密钥确认成功！");
+       
+        gBootCb.bootSubState = E_BOOT_SUBSTATE_NONE;
+        Bootloader_SetEcuResp(E_BOOT_CMD_OP_IDLE);
+        gBootCb.bootMainState = E_BOOT_STATE_PGM;
+        gBootCb.pgmObject = E_PGM_OBJECT_FLASH_DRIVER;
+        gBootCb.pgmInfo.pgmSize = 0;
+        gBootCb.pgmInfo.pgmStartAddr = 0;
+        gBootCb.pgmInfo.pgmSn = 0;
+        gBootCb.pgmInfo.pgmCnt = 0;
+      }
+      break;
+      
+      break;
+      
+    default:
+      break;
+  }
+}
+
+void Bootloader_StatePgm(void)
+{
+  switch(gBootCb.bootSubState)
+  {
+    case E_BOOT_SUBSTATE_NONE:
+      if(Bootloader_GetEcuResp() == E_BOOT_CMD_OP_IDLE)
+      {
+        Display_OutputView("请求擦除memory....");
+        Uds_DiagRoutineStartErase();
+        Bootloader_SetEcuResp(E_BOOT_CMD_OP_REQ);
+        gBootCb.bootSubState = E_BOOT_SUBSTATE_ERASE_REQ;
+      }
+      break;
+      
+    case E_BOOT_SUBSTATE_ERASE_REQ:
+      if(Bootloader_GetEcuResp() == E_BOOT_CMD_OP_RESP)
+      {
+        Display_OutputView("擦除memory执行中....");
+        udsInfo.routineResult = 0;
+        Uds_DiagRoutineResultErase();
+        Bootloader_SetEcuResp(E_BOOT_CMD_OP_REQ);
+        gBootCb.bootSubState = E_BOOT_SUBSTATE_ERASE_RESULT;
+        Display_OutputView("查询擦除结果...");
+      }
+      break;
+      
+    case E_BOOT_SUBSTATE_ERASE_RESULT:
+      if(Bootloader_GetEcuResp() == E_BOOT_CMD_OP_RESP)
+      {
+        if(udsInfo.routineResult == E_ROUTINE_RESULT_OK)
+        {
+          udsInfo.routineResult = E_ROUTINE_RESULT_NONE;
+          Display_OutputView("擦除memory成功！");
+          Uds_DiagDownloadRequest();
+          Bootloader_SetEcuResp(E_BOOT_CMD_OP_REQ);
+          gBootCb.bootSubState = E_BOOT_SUBSTATE_DOWNLOAD_REQ;
+          Display_OutputView("Downlaod 请求...");
+        }
+        else if(udsInfo.routineResult == E_ROUTINE_RESULT_DOING)
+        {
+          udsInfo.routineResult = E_ROUTINE_RESULT_NONE;
+          Display_OutputView("查询擦除结果...");
+          udsInfo.waitForResponseTimeCnt = 0;
+          Uds_DiagRoutineResultErase();
+          Bootloader_SetEcuResp(E_BOOT_CMD_OP_REQ);
+          gBootCb.bootSubState = E_BOOT_SUBSTATE_ERASE_RESULT;
+        }
+        else if(udsInfo.routineResult == E_ROUTINE_RESULT_ERR)
+        {
+          udsInfo.routineResult = E_ROUTINE_RESULT_NONE;
+          Display_OutputView("擦除memory失败！");
+          Bootloader_SetEcuResp(E_BOOT_CMD_OP_IDLE);
+          gBootCb.bootSubState = E_BOOT_SUBSTATE_ERR;
+        }
+      }
+      break;
+      
+    case E_BOOT_SUBSTATE_DOWNLOAD_REQ:
+      if(Bootloader_GetEcuResp() == E_BOOT_CMD_OP_RESP)
+      {
+        Display_OutputView("Download前期工作ready");
+        Uds_DiagTransferData();
+        Bootloader_SetEcuResp(E_BOOT_CMD_OP_REQ);
+        gBootCb.bootSubState = E_BOOT_SUBSTATE_TRANSFER_DATA;
+        Display_OutputView("数据块传输中...");
+      }
+      break;
+      
+    case E_BOOT_SUBSTATE_TRANSFER_DATA:
+      if(Bootloader_GetEcuResp() == E_BOOT_CMD_OP_RESP)
+      {
+        if(gBootCb.pgmInfo.pgmCnt >= gBootCb.pgmInfo.pgmSize)
+        {
+          if(gBootCb.pgmObject == E_PGM_OBJECT_FLASH_DRIVER)
+          {
+            Display_OutputView("FlashDriver下载完成");
+            Uds_DiagRoutineStartFlashDriverCheck();
+            Bootloader_SetEcuResp(E_BOOT_CMD_OP_REQ);
+            gBootCb.bootMainState = E_BOOT_STATE_POST_PGM;
+            gBootCb.bootSubState = E_BOOT_SUBSTATE_FLASHDRIVER_CHECK_START;
+          }
+          else
+          {
+            Display_OutputView("当前所有数据块传输完成");
+            Display_UpdateProgress(100);
+            Uds_DiagTransferExitRequest();
+            Bootloader_SetEcuResp(E_BOOT_CMD_OP_REQ);
+            gBootCb.bootSubState = E_BOOT_SUBSTATE_TRANSFER_EXIT;
+            Display_OutputView("请求退出当前Download流程");
+          }
+        }
+        else
+        {
+          if(gBootCb.pgmObject != E_PGM_OBJECT_FLASH_DRIVER)
+          {
+            byte process = 0;
+            
+            //Display_OutputView("数据块传输中...");
+            process = ((gBootCb.pgmInfo.pgmCnt * 100) / gBootCb.pgmInfo.pgmSize);
+            Display_UpdateProgress(process);
+          }
+          else
+          {
+            //Display_OutputView("FlashDriver 传输中...");
+          }
+          
+          Uds_DiagTransferData();
+          Bootloader_SetEcuResp(E_BOOT_CMD_OP_REQ);
+        }
+      }
+      break;
+      
+    case E_BOOT_SUBSTATE_TRANSFER_EXIT:
+      if(Bootloader_GetEcuResp() == E_BOOT_CMD_OP_RESP)
+      {
+        Display_OutputView("结束当前download流程！");
+        gBootCb.bootSubState = E_BOOT_SUBSTATE_NONE;
+        Bootloader_SetEcuResp(E_BOOT_CMD_OP_IDLE);
+        gBootCb.bootMainState = E_BOOT_STATE_POST_PGM;
+      }
+      break;
+      
+    default:
+      break;
+  }
+}
+
+void Bootloader_StatePostPgm(void)
+{
+  switch(gBootCb.bootSubState)
+  {
+    case E_BOOT_SUBSTATE_NONE:
+      if(Bootloader_GetEcuResp() == E_BOOT_CMD_OP_IDLE)
+      {
+        if(gBootCb.pgmObject == E_PGM_OBJECT_FLASH_DRIVER)
+        {
+          udsInfo.routineResult = E_ROUTINE_RESULT_NONE;
+          Display_OutputView("请求FlashDriver校验");
+          Uds_DiagRoutineStartFlashDriverCheck();
+          Bootloader_SetEcuResp(E_BOOT_CMD_OP_REQ);
+          gBootCb.bootSubState = E_BOOT_SUBSTATE_FLASHDRIVER_CHECK_START;
+        }
+        else
+        {
+          Display_OutputView("请求数据完整性检查");
+          Uds_DiagRoutineStartValidify();
+          Bootloader_SetEcuResp(E_BOOT_CMD_OP_REQ);
+          gBootCb.bootSubState = E_BOOT_SUBSTATE_VALIDIFY_START;
+        }
+      }
+      break;
+      
+    case E_BOOT_SUBSTATE_FLASHDRIVER_CHECK_START:
+      if(Bootloader_GetEcuResp() == E_BOOT_CMD_OP_RESP)
+      {
+        Display_OutputView("FlashDriver校验中...");
+        Uds_DiagRoutineResultFlashDriverCheck();
+        Bootloader_SetEcuResp(E_BOOT_CMD_OP_REQ);
+        gBootCb.bootSubState = E_BOOT_SUBSTATE_FLASHDRIVER_CHECK_RESULT;
+        
+      }
+      break;
+      
+    case E_BOOT_SUBSTATE_FLASHDRIVER_CHECK_RESULT:
+      if(Bootloader_GetEcuResp() == E_BOOT_CMD_OP_RESP)
+      {
+        if(gBootCb.pgmObject == E_PGM_OBJECT_FLASH_DRIVER)
+        {
+          if(udsInfo.routineResult == E_ROUTINE_RESULT_OK)
+          {
+            udsInfo.routineResult = E_ROUTINE_RESULT_NONE;
+            Display_OutputView("FlashDriver校验成功！");
+            Bootloader_SetEcuResp(E_BOOT_CMD_OP_IDLE);
+            gBootCb.pgmObject = E_PGM_OBJECT_APP;
+            gBootCb.bootMainState = E_BOOT_STATE_PGM;
+            gBootCb.bootSubState = E_BOOT_SUBSTATE_NONE;
+          }
+          else if(udsInfo.routineResult == E_ROUTINE_RESULT_DOING)
+          {
+            udsInfo.routineResult = E_ROUTINE_RESULT_NONE;
+            Display_OutputView("FlashDriver校验中...");
+            Uds_DiagRoutineResultFlashDriverCheck();
+            Bootloader_SetEcuResp(E_BOOT_CMD_OP_REQ);
+            gBootCb.bootSubState = E_BOOT_SUBSTATE_FLASHDRIVER_CHECK_RESULT;
+          }
+          else if(udsInfo.routineResult == E_ROUTINE_RESULT_ERR)
+          {
+            udsInfo.routineResult = E_ROUTINE_RESULT_NONE;
+            Display_OutputView("FlashDriver校验失败！");
+            Bootloader_SetEcuResp(E_BOOT_CMD_OP_IDLE);
+            gBootCb.bootSubState = E_BOOT_SUBSTATE_ERR;
+          }
+          else
+          {
+            
+          }
+        }
+        else
+        {
+          if(udsInfo.waitForResponseTimeCnt >= cmdPollingCnt)
+          {
+            udsInfo.routineResult = E_ROUTINE_RESULT_NONE;
+            Display_OutputView("查询FlashDriver校验结果...");
+            udsInfo.waitForResponseTimeCnt = 0;
+            Uds_DiagRoutineResultFlashDriverCheck();
+            Bootloader_SetEcuResp(E_BOOT_CMD_OP_REQ);
+            gBootCb.bootSubState = E_BOOT_SUBSTATE_FLASHDRIVER_CHECK_RESULT;
+          }
+        }
+      }
+      break;
+      
+    case E_BOOT_SUBSTATE_VALIDIFY_START:
+      if(Bootloader_GetEcuResp() == E_BOOT_CMD_OP_RESP)
+      {
+         Display_OutputView("数据完整性检查中....");
+         Uds_DiagRoutineResultValidify();
+         Bootloader_SetEcuResp(E_BOOT_CMD_OP_REQ);
+         gBootCb.bootSubState = E_BOOT_SUBSTATE_VALIDIFY_RESULT;
+
+      }
+      break;
+      
+    case E_BOOT_SUBSTATE_VALIDIFY_RESULT:
+      if(Bootloader_GetEcuResp() == E_BOOT_CMD_OP_RESP)
+      {
+        if(udsInfo.routineResult == E_ROUTINE_RESULT_OK)
+        {
+          udsInfo.routineResult = E_ROUTINE_RESULT_NONE;
+          Display_OutputView("数据完整性检查ok！");
+          
+#if 0
+          Uds_DiagRoutineStartVerifyDependency();
+          Bootloader_SetEcuResp(E_BOOT_CMD_OP_REQ);
+          gBootCb.bootSubState = E_BOOT_SUBSTATE_VERIFY_DEPENDENCY_START;
+          Display_OutputView("查询数据完整性检查结果....");
+#else
+          Uds_DiagEcuResetRequest();
+          Bootloader_SetEcuResp(E_BOOT_CMD_OP_REQ);
+          gBootCb.bootSubState = E_BOOT_SUBSTATE_RESET;
+#endif
+        }
+        else if(udsInfo.routineResult == E_ROUTINE_RESULT_DOING)
+        {
+          Display_OutputView("数据完整性检查中....");
+          Uds_DiagRoutineResultValidify();
+          Bootloader_SetEcuResp(E_BOOT_CMD_OP_REQ);
+          gBootCb.bootSubState = E_BOOT_SUBSTATE_VALIDIFY_RESULT;
+        }
+        else if(udsInfo.routineResult == E_ROUTINE_RESULT_ERR)
+        {
+          Display_OutputView("数据完整性检查失败");
+          Bootloader_SetEcuResp(E_BOOT_CMD_OP_IDLE);
+          gBootCb.bootSubState = E_BOOT_SUBSTATE_ERR;
+        }
+        else
+        {
+          
+        }
+      }
+      else
+      {
+        if(udsInfo.waitForResponseTimeCnt >= cmdPollingCnt)
+        {
+           Display_OutputView("查询数据完整性检查结果....");
+           Uds_DiagRoutineResultValidify();
+           Bootloader_SetEcuResp(E_BOOT_CMD_OP_REQ);
+           gBootCb.bootSubState = E_BOOT_SUBSTATE_VALIDIFY_RESULT;
+        }
+      }
+      break;
+      
+    case E_BOOT_SUBSTATE_VERIFY_DEPENDENCY_START:
+      if(Bootloader_GetEcuResp() == E_BOOT_CMD_OP_RESP)
+      {
+        udsInfo.routineResult = E_ROUTINE_RESULT_NONE;
+        Display_OutputView("数据完整性检查成功！");
+        Uds_DiagRoutineResultVerifyDependency();
+        Bootloader_SetEcuResp(E_BOOT_CMD_OP_REQ);
+        gBootCb.bootSubState = E_BOOT_SUBSTATE_VERIFY_DEPENDENCY_RESULT;
+        Display_OutputView("请求数据一致性校验确认结果");
+      }
+      break;
+      
+     case E_BOOT_SUBSTATE_VERIFY_DEPENDENCY_RESULT:
+      if(Bootloader_GetEcuResp() == E_BOOT_CMD_OP_RESP)
+      {
+        if(udsInfo.routineResult == E_ROUTINE_RESULT_OK)
+        {
+          udsInfo.routineResult = E_ROUTINE_RESULT_NONE;
+          Display_OutputView("数据一致性校验确认成功！");
+          Uds_DiagEcuResetRequest();
+          Bootloader_SetEcuResp(E_BOOT_CMD_OP_REQ);
+          gBootCb.bootSubState = E_BOOT_SUBSTATE_RESET;
+        }
+        else if(udsInfo.routineResult == E_ROUTINE_RESULT_DOING)
+        {
+          udsInfo.routineResult = E_ROUTINE_RESULT_NONE;
+          Uds_DiagRoutineResultVerifyDependency();
+          Bootloader_SetEcuResp(E_BOOT_CMD_OP_REQ);
+          gBootCb.bootSubState = E_BOOT_SUBSTATE_VERIFY_DEPENDENCY_RESULT;
+          Display_OutputView("请求数据一致性校验确认结果");
+        }
+        else if(udsInfo.routineResult == E_ROUTINE_RESULT_ERR)
+        {
+          Display_OutputView("数据一致性校验确认失败！");
+          udsInfo.routineResult = E_ROUTINE_RESULT_NONE;
+          Bootloader_SetEcuResp(E_BOOT_CMD_OP_IDLE);
+          gBootCb.bootSubState = E_BOOT_SUBSTATE_ERR;
+        }
+        else
+        {
+          
+        }
+      }
+      else
+      {
+        if(udsInfo.waitForResponseTimeCnt >= cmdPollingCnt)
+        {
+          Display_OutputView("数据一致性校验确认中...");
+          Uds_DiagRoutineResultVerifyDependency();
+          Bootloader_SetEcuResp(E_BOOT_CMD_OP_REQ);
+          gBootCb.bootSubState = E_BOOT_SUBSTATE_VERIFY_DEPENDENCY_RESULT;
+        }
+      }
+      break;
+      
+    case E_BOOT_SUBSTATE_RESET:
+      Display_OutputView("请求ECU 复位成功");
+      gBootCb.bootMainState = E_BOOT_STATE_END;
+      gBootCb.bootSubState = E_BOOT_SUBSTATE_END;
+      break; 
+      
+    default:
+      break;
+  }
+}
+
+void Bootloader_StateEnd(void)
+{
+  switch(gBootCb.bootSubState)
+  {
+    case E_BOOT_SUBSTATE_END:
+      gBootCb.bootMainState = E_BOOT_STATE_INIT;
+      gBootCb.bootSubState = E_BOOT_SUBSTATE_NONE;
+      Display_UpdateResult(E_TRUE);
+      Display_OutputView("当前刷新ECU成功!");
+      startDownloadRequest = 0;
+      break;
+      
+    case E_BOOT_SUBSTATE_ERR:
+      gBootCb.bootMainState = E_BOOT_STATE_INIT;
+      gBootCb.bootSubState = E_BOOT_SUBSTATE_NONE;
+      Display_UpdateResult(E_FALSE);
+      Display_OutputView("当前刷新ECU失败!");
+      startDownloadRequest = 0;
+      break;
+      
+    default:
+      break;
+  }
+}
+
+void Bootloader_StateProcess(void)
+{
+  switch(gBootCb.bootMainState)
+  {
+    case E_BOOT_STATE_INIT:
+      break;
+      
+    case E_BOOT_STATE_PREPROGRAM:
+      Bootloader_StatePrePgm();
+      break;
+      
+    case E_BOOT_STATE_PGM:
+      Bootloader_StatePgm();
+      break;
+      
+    case E_BOOT_STATE_POST_PGM:
+      Bootloader_StatePostPgm();
+      break;
+      
+    case E_BOOT_STATE_END:
+      Bootloader_StateEnd();
+      break;
+      
+    default:
+      break;
+  }
+}
+
+void Uds_DiagSessionExtendRequest(void)
+{
+  byte txLen = 0;
+  byte txBuffer[8];
+   
+  txLen = 0;
+  txBuffer[txLen++] = 0x10;
+  txBuffer[txLen++] = 0x03;
+  
+  CanTp_TxReq(txBuffer,txLen);
+}
+
+void Uds_DiagTestPresent(void)
+{
+  byte txLen = 0;
+  byte txBuffer[8];
+   
+  txLen = 0;
+  txBuffer[txLen++] = 0x3e;
+  txBuffer[txLen++] = 0x00;
+  
+  CanTp_TxReq(txBuffer,txLen);
+}
+
+void Uds_DiagDisableDtcRequest(void)
+{
+  byte txLen = 0;
+  byte txBuffer[8];
+   
+  txLen = 0;
+  txBuffer[txLen++] = 0x85;
+  txBuffer[txLen++] = 0x02;
+  
+  CanTp_TxReq(txBuffer,txLen);
+  
+}
+
+void Uds_DiagDisableComRequest(void)
+{
+  byte txLen = 0;
+  byte txBuffer[8];
+   
+  txLen = 0;
+  txBuffer[txLen++] = 0x28;
+  txBuffer[txLen++] = 0x03;
+  txBuffer[txLen++] = 0x03;
+  
+  CanTp_TxReq(txBuffer,txLen);
+}
+
+void Uds_DiagSecuritySeedRequest(void)
+{
+  byte txLen = 0;
+  byte txBuffer[8];
+   
+  txLen = 0;
+  txBuffer[txLen++] = 0x27;
+  txBuffer[txLen++] = 0x01;
+  
+  CanTp_TxReq(txBuffer,txLen);
+}
+
+void Uds_DiagSecurityKeyCalculate(byte seed[], byte securityKey[])
+{
+  securityKey[0] = 0x01;
+  securityKey[1] = 0x02;
+  securityKey[2] = 0x03;
+  securityKey[3] = 0x04;
+}
+
+void Uds_DiagSecurityKeyConfirmRequest(void)
+{
+  byte txLen = 0;
+  byte txBuffer[8];
+   
+  txLen = 0;
+  /* Calculate security */
+  txBuffer[txLen++] = 0x27;
+  txBuffer[txLen++] = 0x02;
+  Uds_DiagSecurityKeyCalculate(udsInfo.seed, udsInfo.securityKey);
+  txBuffer[txLen++] = udsInfo.securityKey[0];
+  txBuffer[txLen++] = udsInfo.securityKey[1];
+  txBuffer[txLen++] = udsInfo.securityKey[2];
+  txBuffer[txLen++] = udsInfo.securityKey[3];
+  
+  CanTp_TxReq(txBuffer,txLen);
+}
+
+void Uds_DiagSessionPgmRequest(void)
+{
+  byte txLen;
+  byte txBuffer[8];
+  
+  txLen = 0;
+  txBuffer[txLen++] = 0x10;
+  txBuffer[txLen++] = 0x02;
+  
+  CanTp_TxReq(txBuffer,txLen); 
+  
+}
+
+void Uds_DiagRoutineStartErase(void)
+{
+  byte txLen = 0;
+  byte txBuffer[13];
+  
+  udsInfo.waitForResponseTimeCnt = 0;
+   
+  txLen = 0;
+  txBuffer[txLen++] = 0x31;
+  txBuffer[txLen++] = 0x01;
+  txBuffer[txLen++] = ((sidEraseReq >> 8) & 0xFF);
+  txBuffer[txLen++] = ((sidEraseReq >> 0) & 0xFF);
+  txBuffer[txLen++] = 0x44;
+  
+  if(gBootCb.pgmObject == E_PGM_OBJECT_FLASH_DRIVER)
+  {
+    gBootCb.pgmInfo.pgmStartAddr = gFileDataInfo.flashDrvStartAddr;
+    gBootCb.pgmInfo.pgmSize = gFileDataInfo.flashDrvSize;
+  }
+  else if(gBootCb.pgmObject == E_PGM_OBJECT_APP)
+  {
+    gBootCb.pgmInfo.pgmStartAddr = gFileDataInfo.appCodeStartAddr;
+    gBootCb.pgmInfo.pgmSize = gFileDataInfo.appCodeSize;
+  }
+  else if(gBootCb.pgmObject == E_PGM_OBJECT_DATA)
+  {
+    gBootCb.pgmInfo.pgmStartAddr = gFileDataInfo.calibrationDataStartAddr;
+    gBootCb.pgmInfo.pgmSize = gFileDataInfo.calibrationDataSize;
+  }
+  
+  txBuffer[txLen++] = ((gBootCb.pgmInfo.pgmStartAddr >> 24) & 0xFF);
+  txBuffer[txLen++] = ((gBootCb.pgmInfo.pgmStartAddr >> 16) & 0xFF);
+  txBuffer[txLen++] = ((gBootCb.pgmInfo.pgmStartAddr >> 8) & 0xFF);
+  txBuffer[txLen++] = ((gBootCb.pgmInfo.pgmStartAddr >> 0) & 0xFF);
+
+  txBuffer[txLen++] = ((gBootCb.pgmInfo.pgmSize >> 24) & 0xFF);
+  txBuffer[txLen++] = ((gBootCb.pgmInfo.pgmSize >> 16) & 0xFF);
+  txBuffer[txLen++] = ((gBootCb.pgmInfo.pgmSize >> 8) & 0xFF);
+  txBuffer[txLen++] = ((gBootCb.pgmInfo.pgmSize >> 0) & 0xFF);
+  CanTp_TxReq(txBuffer,txLen);  
+}
+
+void Uds_DiagRoutineResultErase(void)
+{
+  byte txLen = 0;
+  byte txBuffer[13];
+  
+  /* wait for the max value if no response */
+  cmdPollingCnt = 1000; 
+  txLen = 0;
+  udsInfo.waitForResponseTimeCnt = 0;
+  
+  txBuffer[txLen++] = 0x31;
+  txBuffer[txLen++] = 0x03;
+  txBuffer[txLen++] = ((sidEraseReq >> 8) & 0xFF);
+  txBuffer[txLen++] = ((sidEraseReq >> 0) & 0xFF);
+  
+  CanTp_TxReq(txBuffer,txLen);  
+}
+
+void Uds_DiagDownloadRequest(void)
+{
+  byte txLen = 0;
+  byte txBuffer[11];
+   
+  txLen = 0;
+  gBootCb.pgmInfo.pgmSn = 1;
+  gBootCb.pgmInfo.pgmCnt = 0;
+  gBootCb.pgmInfo.pgmBlockSize = 0;
+  txBuffer[txLen++] = 0x34;
+  txBuffer[txLen++] = 0x00;
+  txBuffer[txLen++] = 0x44;
+  if(gBootCb.pgmObject == E_PGM_OBJECT_FLASH_DRIVER)
+  {
+    gBootCb.pgmInfo.pgmStartAddr = gFileDataInfo.flashDrvStartAddr;
+    gBootCb.pgmInfo.pgmSize = gFileDataInfo.flashDrvSize;
+  }
+  else if(gBootCb.pgmObject == E_PGM_OBJECT_APP)
+  {
+    gBootCb.pgmInfo.pgmStartAddr = gFileDataInfo.appCodeStartAddr;
+    gBootCb.pgmInfo.pgmSize = gFileDataInfo.appCodeSize;
+  }
+  else if(gBootCb.pgmObject == E_PGM_OBJECT_DATA)
+  {
+    gBootCb.pgmInfo.pgmStartAddr = gFileDataInfo.calibrationDataStartAddr;
+    gBootCb.pgmInfo.pgmSize = gFileDataInfo.calibrationDataSize;
+  }
+  
+  txBuffer[txLen++] = ((gBootCb.pgmInfo.pgmStartAddr >> 24) & 0xFF);
+  txBuffer[txLen++] = ((gBootCb.pgmInfo.pgmStartAddr >> 16) & 0xFF);
+  txBuffer[txLen++] = ((gBootCb.pgmInfo.pgmStartAddr >> 8) & 0xFF);
+  txBuffer[txLen++] = ((gBootCb.pgmInfo.pgmStartAddr >> 0) & 0xFF);
+
+  txBuffer[txLen++] = ((gBootCb.pgmInfo.pgmSize >> 24) & 0xFF);
+  txBuffer[txLen++] = ((gBootCb.pgmInfo.pgmSize >> 16) & 0xFF);
+  txBuffer[txLen++] = ((gBootCb.pgmInfo.pgmSize >> 8) & 0xFF);
+  txBuffer[txLen++] = ((gBootCb.pgmInfo.pgmSize >> 0) & 0xFF);
+  CanTp_TxReq(txBuffer,txLen); 
+}
+
+void Uds_DiagTransferData(void)
+{
+  int txLen = 0, i = 0;
+  byte txBuffer[2064];
+   
+  txLen = 0;
+  txBuffer[txLen++] = 0x36;
+  txBuffer[txLen++] = gBootCb.pgmInfo.pgmSn++;
+  
+  if(gBootCb.pgmObject == E_PGM_OBJECT_FLASH_DRIVER)
+  {
+    for(i = 0; i< gBootCb.pgmInfo.pgmBlockSize;i++)
+    {
+      txBuffer[txLen++] = gFileDataInfo.flashDrvData[gBootCb.pgmInfo.pgmCnt++];
+    }
+  }
+  else if(gBootCb.pgmObject == E_PGM_OBJECT_APP)
+  {
+    for(i = 0; i< gBootCb.pgmInfo.pgmBlockSize;i++)
+    {
+      txBuffer[txLen++] = gFileDataInfo.appCodeData[gBootCb.pgmInfo.pgmCnt++];
+    }
+  }
+  else if(gBootCb.pgmObject == E_PGM_OBJECT_DATA)
+  {
+    for(i = 0; i< gBootCb.pgmInfo.pgmBlockSize;i++)
+    {
+      txBuffer[txLen++] = gFileDataInfo.calibrationData[gBootCb.pgmInfo.pgmCnt++];
+    }
+  }
+  
+  CanTp_TxReq(txBuffer,txLen);  
+}
+
+void Uds_DiagTransferExitRequest(void)
+{
+  byte txLen = 0;
+  byte txBuffer[8];
+   
+  txLen = 0;
+  txBuffer[txLen++] = 0x37;
+  
+  CanTp_TxReq(txBuffer,txLen); 
+}
+
+void Uds_DiagRoutineStartValidify(void)
+{
+  byte txLen = 0;
+  byte txBuffer[8];
+   
+  txLen = 0;
+  udsInfo.waitForResponseTimeCnt = 0;
+  udsInfo.routineResult = E_ROUTINE_RESULT_NONE;
+  txBuffer[txLen++] = 0x31;
+  txBuffer[txLen++] = 0x01;
+  txBuffer[txLen++] = ((sidDataValidity >> 8) & 0xFF);
+  txBuffer[txLen++] = ((sidDataValidity >> 0) & 0xFF);
+  
+  CanTp_TxReq(txBuffer,txLen); 
+}
+
+void Uds_DiagRoutineResultValidify(void)
+{
+  byte txLen = 0;
+  byte txBuffer[8];
+  
+  /* wait for the max value if no response */
+  cmdPollingCnt = 1000; 
+  txLen = 0;
+  udsInfo.waitForResponseTimeCnt = 0;
+  udsInfo.routineResult = E_ROUTINE_RESULT_NONE;
+  txBuffer[txLen++] = 0x31;
+  txBuffer[txLen++] = 0x03;
+  txBuffer[txLen++] = ((sidDataValidity >> 8) & 0xFF);
+  txBuffer[txLen++] = ((sidDataValidity >> 0) & 0xFF);
+  
+  CanTp_TxReq(txBuffer,txLen); 
+}
+
+void Uds_DiagRoutineStartFlashDriverCheck(void)
+{
+  byte txLen = 0;
+  byte txBuffer[8];
+   
+  txLen = 0;
+  udsInfo.waitForResponseTimeCnt = 0;
+  udsInfo.routineResult = E_ROUTINE_RESULT_NONE;
+  txBuffer[txLen++] = 0x31;
+  txBuffer[txLen++] = 0x01;
+  txBuffer[txLen++] = ((sidFlashDriverCheck >> 8) & 0xFF);
+  txBuffer[txLen++] = ((sidFlashDriverCheck >> 0) & 0xFF);
+  
+  CanTp_TxReq(txBuffer,txLen); 
+}
+
+void Uds_DiagRoutineResultFlashDriverCheck(void)
+{
+  byte txLen = 0;
+  byte txBuffer[8];
+   
+  txLen = 0;
+  /* wait for the max value if no response */
+  cmdPollingCnt = 40;
+  udsInfo.waitForResponseTimeCnt = 0;
+  udsInfo.routineResult = E_ROUTINE_RESULT_NONE;
+  txBuffer[txLen++] = 0x31;
+  txBuffer[txLen++] = 0x03;
+  txBuffer[txLen++] = ((sidFlashDriverCheck >> 8) & 0xFF);
+  txBuffer[txLen++] = ((sidFlashDriverCheck >> 0) & 0xFF);
+  
+  CanTp_TxReq(txBuffer,txLen); 
+}
+
+void Uds_DiagRoutineStartVerifyDependency(void)
+{
+  byte txLen = 0;
+  byte txBuffer[8];
+   
+  txLen = 0;
+  udsInfo.waitForResponseTimeCnt = 0;
+  udsInfo.routineResult = E_ROUTINE_RESULT_NONE;
+  txBuffer[txLen++] = 0x31;
+  txBuffer[txLen++] = 0x01;
+  txBuffer[txLen++] = ((sidDataVerifyDependence >> 8) & 0xFF);
+  txBuffer[txLen++] = ((sidDataVerifyDependence >> 0) & 0xFF);
+  
+  CanTp_TxReq(txBuffer,txLen);  
+}
+
+void Uds_DiagRoutineResultVerifyDependency(void)
+{
+  byte txLen = 0;
+  byte txBuffer[8];
+  
+  /* wait for the max value if no response */
+  cmdPollingCnt = 40; 
+  txLen = 0;
+  udsInfo.waitForResponseTimeCnt = 0;
+  udsInfo.routineResult = E_ROUTINE_RESULT_NONE;
+  txBuffer[txLen++] = 0x31;
+  txBuffer[txLen++] = 0x03;
+  txBuffer[txLen++] = ((sidDataVerifyDependence >> 8) & 0xFF);
+  txBuffer[txLen++] = ((sidDataVerifyDependence >> 0) & 0xFF);
+  
+  CanTp_TxReq(txBuffer,txLen);  
+}
+
+void Uds_DiagEcuResetRequest(void)
+{
+  byte txLen = 0;
+  byte txBuffer[8];
+   
+  txLen = 0;
+  txBuffer[txLen++] = 0x11;
+  txBuffer[txLen++] = 0x01;
+  
+  CanTp_TxReq(txBuffer,txLen); 
+}
+
+on start
+{
+  tpHandle = 0;
+  updateFlashDriver = 0;
+  updateAppData = 0;
+  startDownloadRequest = 0;
+  bootEmergencyInfo.emergeBootReq = E_EMERGE_BOOT_ST_IDLE;
+  bootEmergencyInfo.emergeBootBtnPressTimeCnt = 0;
+  Bootloader_Init();
+  Display_ClearAll(); 
+  Display_OutputView("启动can......");
+  
+  putValueToControl("CVA_BootloaderTool","Btn_Download","开始");
+}
+
+on timer task1msTimer
+{
+  if(bootEmergencyInfo.emergeBootReq == E_EMERGE_BOOT_ST_IDLE)
+  {
+    Bootloader_StateProcess();
+    Bootloader_TimingProcess(1);
+    setTimer(task1msTimer, 1);
+  }
+  else if(bootEmergencyInfo.emergeBootReq == E_EMERGE_BOOT_ST_REQ)
+  {
+    bootEmergencyInfo.emergeBootBtnPressTimeCnt++;
+    if(bootEmergencyInfo.emergeBootBtnPressTimeCnt >= emergencyBootBtnPressTimeDuration)
+    {
+      Display_OutputView("请求Emergency Boot......");
+      bootEmergencyInfo.emergeBootBtnPressTimeCnt = 0;
+      bootEmergencyInfo.emergencyBootReqPeriodCnt = 0;
+      bootEmergencyInfo.emergeBootReq = E_EMERGE_BOOT_ST_ACTIVE;
+      bootEmergencyInfo.emergencyBootReqRetryCnt = 0;
+      Uds_DiagSessionPgmRequest();
+      Bootloader_SetEcuResp(E_BOOT_CMD_OP_REQ);
+    }
+    
+    setTimer(task1msTimer, 1);
+  }
+  else if(bootEmergencyInfo.emergeBootReq == E_EMERGE_BOOT_ST_ACTIVE)
+  {
+    if(Bootloader_GetEcuResp() == E_BOOT_CMD_OP_RESP)
+    {
+      Bootloader_SetEcuResp(E_BOOT_CMD_OP_IDLE);
+      
+      Display_OutputView("Emergency Boot请求成功！");
+      bootEmergencyInfo.emergeBootReq = E_EMERGE_BOOT_ST_IDLE;
+      bootEmergencyInfo.emergeBootBtnPressTimeCnt = 0;
+      bootEmergencyInfo.emergencyBootReqPeriodCnt = 0;
+      bootEmergencyInfo.emergencyBootReqRetryCnt = 0;
+
+      cmdPollingCnt = 40;
+      if(updateFlashDriver == 0)
+      {
+        updateFlashDriver = File_FlashDriverScan();
+      }
+      
+      if(updateAppData == 0)
+      {
+        updateAppData = File_AppDataScan();
+      }
+      
+      if((updateFlashDriver != 0) && (updateAppData != 0))
+      {
+        Bootloader_Init();
+        Display_ClearAll();
+        
+        gBootCb.bootMainState = E_BOOT_STATE_PREPROGRAM;
+        gBootCb.bootSubState = E_BOOT_SUBSTATE_NONE;
+        Display_OutputView("开始ECU刷写流程......");
+        
+        setTimer(task1sTimer,1);
+        setTimer(task1msTimer, 1);
+      }
+      else
+      {
+        Display_OutputView("请先选择正确的flash driver和AppData...");
+      }
+    }
+    else
+    {
+      bootEmergencyInfo.emergencyBootReqPeriodCnt++;
+      if(bootEmergencyInfo.emergencyBootReqPeriodCnt >= emergencyBootReqPeriod)
+      {
+        bootEmergencyInfo.emergencyBootReqPeriodCnt = 0;
+        bootEmergencyInfo.emergencyBootReqRetryCnt++;
+        if(bootEmergencyInfo.emergencyBootReqRetryCnt >= emergencyBootReqRetryCntMax)
+        {
+          bootEmergencyInfo.emergeBootReq = E_EMERGE_BOOT_ST_IDLE;
+          bootEmergencyInfo.emergeBootBtnPressTimeCnt = 0;
+          bootEmergencyInfo.emergencyBootReqPeriodCnt = 0;
+          bootEmergencyInfo.emergencyBootReqRetryCnt = 0;
+          
+          Display_OutputView("Emergency Boot请求,尝试N次依然失败！");
+        }
+        else
+        {
+          Uds_DiagSessionPgmRequest();
+          setTimer(task1msTimer, 1);
+        } 
+      }
+      else
+      {
+        setTimer(task1msTimer, 1);
+      }
+    }
+  }
+}
+
+on timer task1sTimer
+{
+  Display_UpdateRunTime(1);
+  if((gBootCb.bootMainState < E_BOOT_STATE_END) && (gBootCb.bootMainState > E_BOOT_STATE_INIT))
+  {
+    setTimer(task1sTimer,1);
+  }
+}

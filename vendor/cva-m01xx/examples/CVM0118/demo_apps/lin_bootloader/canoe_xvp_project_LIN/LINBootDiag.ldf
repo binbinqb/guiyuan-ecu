@@ -1,0 +1,123 @@
+/****************************************************************************/
+/*                                                                          */
+/* Description: LIN Description file created using Vector's LIN File Editor */
+/* Created:     20.09.2005                                                  */
+/* Author:      Vector Informatik GmbH                                      */
+/* Version:     1.0                                                         */
+/* Project:     KWPSim-Demo-Configuration                                   */
+/*                                                                          */
+/****************************************************************************/
+
+// Global Definitions
+
+LIN_description_file;
+LIN_protocol_version = "2.2";
+LIN_language_version = "2.2";
+LIN_speed = 19.2 kbps;
+
+Nodes {
+  Master: LINMaster, 1 ms, 0.1 ms ;
+  Slaves: FrontLeftDoor, RearLeftDoor ;
+}
+
+Signals {
+  RearLeftDoorSignal: 8, 0, RearLeftDoor ;
+  RearLeftDoorErrSig: 1, 0, RearLeftDoor ;
+  MSend01_NewSignal: 8, 0, LINMaster, FrontLeftDoor ;
+  FrontLeftDoorMessage_NewSignal: 8, 0, LINMaster ;
+}
+
+Diagnostic_signals {
+  MasterReqB0: 8, 0 ;
+  MasterReqB1: 8, 0 ;
+  MasterReqB2: 8, 0 ;
+  MasterReqB3: 8, 0 ;
+  MasterReqB4: 8, 0 ;
+  MasterReqB5: 8, 0 ;
+  MasterReqB6: 8, 0 ;
+  MasterReqB7: 8, 0 ;
+  SlaveRespB0: 8, 0 ;
+  SlaveRespB1: 8, 0 ;
+  SlaveRespB2: 8, 0 ;
+  SlaveRespB3: 8, 0 ;
+  SlaveRespB4: 8, 0 ;
+  SlaveRespB5: 8, 0 ;
+  SlaveRespB6: 8, 0 ;
+  SlaveRespB7: 8, 0 ;
+}
+
+
+
+Frames {
+  MSend01: 5, LINMaster, 8 {
+    MSend01_NewSignal, 0 ;
+  }
+}
+
+
+
+Diagnostic_frames {
+  MasterReq: 0x3c {
+    MasterReqB0, 0 ;
+    MasterReqB1, 8 ;
+    MasterReqB2, 16 ;
+    MasterReqB3, 24 ;
+    MasterReqB4, 32 ;
+    MasterReqB5, 40 ;
+    MasterReqB6, 48 ;
+    MasterReqB7, 56 ;
+  }
+  SlaveResp: 0x3d {
+    SlaveRespB0, 0 ;
+    SlaveRespB1, 8 ;
+    SlaveRespB2, 16 ;
+    SlaveRespB3, 24 ;
+    SlaveRespB4, 32 ;
+    SlaveRespB5, 40 ;
+    SlaveRespB6, 48 ;
+    SlaveRespB7, 56 ;
+  }
+}
+
+Node_attributes {
+  FrontLeftDoor{
+    LIN_protocol = "2.2" ;
+    configured_NAD = 0x7 ;
+    initial_NAD = 0x7 ;
+    product_id = 0x1E, 0x2, 0 ;
+    P2_min = 51 ms ;
+    ST_min = 2 ms ;
+    N_As_timeout = 1001 ms ;
+    N_Cr_timeout = 1002 ms ;
+    configurable_frames {
+      MSend01 ;
+    }
+  }
+  RearLeftDoor{
+    LIN_protocol = "2.2" ;
+    configured_NAD = 0x8 ;
+    initial_NAD = 0x8 ;
+    product_id = 0x1E, 0x3, 0 ;
+    response_error = RearLeftDoorErrSig ;
+    P2_min = 51 ms ;
+    ST_min = 2 ms ;
+    N_As_timeout = 1001 ms ;
+    N_Cr_timeout = 1002 ms ;
+  }
+}
+
+Schedule_tables {
+ MasterReq_Table {
+    MasterReq delay 10 ms ;
+  }
+ SlaveResp_Table {
+    SlaveResp delay 10 ms ;
+  }
+ Diag_Table {
+    MasterReq delay 10 ms ;
+    SlaveResp delay 10 ms ;
+  }
+}
+
+
+

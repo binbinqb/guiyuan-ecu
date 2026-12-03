@@ -1,0 +1,5 @@
+In this example project, we use cantools[https://github.com/cantools/cantools] to generate c code from dbc file.
+The command is 
+> python -m cantools generate_c_source --use-float --database-name dbc_generated .\dbc_example.dbc
+About python language, please visit https://www.python.org
+About more information about cantools, please visit https://github.com/cantools/cantools

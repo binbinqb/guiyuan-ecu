@@ -1,0 +1,486 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<FlowInfo FlowTotalNum="0x15">
+  <FlowStep FlowIndex="0x00" FlowName="切换到扩展会话模式">
+    <AddressTypeSupport>
+      <PhyAddressSupport>true</PhyAddressSupport>
+      <FuncAddressSupport>true</FuncAddressSupport>
+    </AddressTypeSupport>
+    <reqInfo>
+      <reqHeader>0x10 0x03 </reqHeader>
+      <reqHeaderByteLen>0x00000002</reqHeaderByteLen>
+      <reqDataByteLen>0x00000000</reqDataByteLen>
+      <reqDataFromManualInput>false</reqDataFromManualInput>
+      <DataGrid_ReqDataBufferLinkIdx>0</DataGrid_ReqDataBufferLinkIdx>
+      <reqData />
+    </reqInfo>
+    <respInfo>
+      <respHeader>0x50 0x03 </respHeader>
+      <respHeaderByteLen>0x00000002</respHeaderByteLen>
+      <respDataByteLen>0x00000004</respDataByteLen>
+      <respDataBuff>0x00 0x00 0x00 0x00 </respDataBuff>
+    </respInfo>
+    <TxDelayTimeout>
+      <Timeout_ms>0x00000000</Timeout_ms>
+    </TxDelayTimeout>
+  </FlowStep>
+  <FlowStep FlowIndex="0x01" FlowName="切换到扩展会话模式">
+    <AddressTypeSupport>
+      <PhyAddressSupport>false</PhyAddressSupport>
+      <FuncAddressSupport>true</FuncAddressSupport>
+    </AddressTypeSupport>
+    <reqInfo>
+      <reqHeader>0x10 0x83 </reqHeader>
+      <reqHeaderByteLen>0x00000002</reqHeaderByteLen>
+      <reqDataByteLen>0x00000000</reqDataByteLen>
+      <reqDataFromManualInput>false</reqDataFromManualInput>
+      <DataGrid_ReqDataBufferLinkIdx>0</DataGrid_ReqDataBufferLinkIdx>
+      <reqData />
+    </reqInfo>
+    <respInfo>
+      <respHeader></respHeader>
+      <respHeaderByteLen>0x00000000</respHeaderByteLen>
+      <respDataByteLen>0x00000000</respDataByteLen>
+      <respDataBuff></respDataBuff>
+    </respInfo>
+    <TxDelayTimeout>
+      <Timeout_ms>0x00000064</Timeout_ms>
+    </TxDelayTimeout>
+  </FlowStep>
+  <FlowStep FlowIndex="0x02" FlowName="关闭DTC">
+    <AddressTypeSupport>
+      <PhyAddressSupport>false</PhyAddressSupport>
+      <FuncAddressSupport>true</FuncAddressSupport>
+    </AddressTypeSupport>
+    <reqInfo>
+      <reqHeader>0x85 0x82 </reqHeader>
+      <reqHeaderByteLen>0x00000002</reqHeaderByteLen>
+      <reqDataByteLen>0x00000000</reqDataByteLen>
+      <reqDataFromManualInput>false</reqDataFromManualInput>
+      <DataGrid_ReqDataBufferLinkIdx>0</DataGrid_ReqDataBufferLinkIdx>
+      <reqData />
+    </reqInfo>
+    <respInfo>
+      <respHeader></respHeader>
+      <respHeaderByteLen>0x00000000</respHeaderByteLen>
+      <respDataByteLen>0x00000000</respDataByteLen>
+      <respDataBuff></respDataBuff>
+    </respInfo>
+    <TxDelayTimeout>
+      <Timeout_ms>0x00000064</Timeout_ms>
+    </TxDelayTimeout>
+  </FlowStep>
+  <FlowStep FlowIndex="0x03" FlowName="关闭通信">
+    <AddressTypeSupport>
+      <PhyAddressSupport>false</PhyAddressSupport>
+      <FuncAddressSupport>true</FuncAddressSupport>
+    </AddressTypeSupport>
+    <reqInfo>
+      <reqHeader>0x28 0x83 0x03 </reqHeader>
+      <reqHeaderByteLen>0x00000003</reqHeaderByteLen>
+      <reqDataByteLen>0x00000000</reqDataByteLen>
+      <reqDataFromManualInput>false</reqDataFromManualInput>
+      <DataGrid_ReqDataBufferLinkIdx>0</DataGrid_ReqDataBufferLinkIdx>
+      <reqData />
+    </reqInfo>
+    <respInfo>
+      <respHeader></respHeader>
+      <respHeaderByteLen>0x00000000</respHeaderByteLen>
+      <respDataByteLen>0x00000000</respDataByteLen>
+      <respDataBuff></respDataBuff>
+    </respInfo>
+    <TxDelayTimeout>
+      <Timeout_ms>0x00000064</Timeout_ms>
+    </TxDelayTimeout>
+  </FlowStep>
+  <FlowStep FlowIndex="0x04" FlowName="切换到编程会话模式">
+    <AddressTypeSupport>
+      <PhyAddressSupport>true</PhyAddressSupport>
+      <FuncAddressSupport>true</FuncAddressSupport>
+    </AddressTypeSupport>
+    <reqInfo>
+      <reqHeader>0x10 0x02 </reqHeader>
+      <reqHeaderByteLen>0x00000002</reqHeaderByteLen>
+      <reqDataByteLen>0x00000000</reqDataByteLen>
+      <reqDataFromManualInput>false</reqDataFromManualInput>
+      <DataGrid_ReqDataBufferLinkIdx>0</DataGrid_ReqDataBufferLinkIdx>
+      <reqData />
+    </reqInfo>
+    <respInfo>
+      <respHeader>0x50 0x02 </respHeader>
+      <respHeaderByteLen>0x00000002</respHeaderByteLen>
+      <respDataByteLen>0x00000004</respDataByteLen>
+      <respDataBuff>0x00 0x00 0x00 0x00 </respDataBuff>
+    </respInfo>
+    <TxDelayTimeout>
+      <Timeout_ms>0x00000064</Timeout_ms>
+    </TxDelayTimeout>
+  </FlowStep>
+  <FlowStep FlowIndex="0x05" FlowName="种子请求">
+    <AddressTypeSupport>
+      <PhyAddressSupport>true</PhyAddressSupport>
+      <FuncAddressSupport>true</FuncAddressSupport>
+    </AddressTypeSupport>
+    <reqInfo>
+      <reqHeader>0x27 0x09 </reqHeader>
+      <reqHeaderByteLen>0x00000002</reqHeaderByteLen>
+      <reqDataByteLen>0x00000000</reqDataByteLen>
+      <reqDataFromManualInput>false</reqDataFromManualInput>
+      <DataGrid_ReqDataBufferLinkIdx>0</DataGrid_ReqDataBufferLinkIdx>
+      <reqData />
+    </reqInfo>
+    <respInfo>
+      <respHeader>0x67 0x09 </respHeader>
+      <respHeaderByteLen>0x00000002</respHeaderByteLen>
+      <respDataByteLen>0x00000004</respDataByteLen>
+      <respDataBuff>0x00 0x00 0x00 0x00 </respDataBuff>
+    </respInfo>
+    <TxDelayTimeout>
+      <Timeout_ms>0x00000032</Timeout_ms>
+    </TxDelayTimeout>
+  </FlowStep>
+  <FlowStep FlowIndex="0x06" FlowName="密钥发送">
+    <AddressTypeSupport>
+      <PhyAddressSupport>true</PhyAddressSupport>
+      <FuncAddressSupport>true</FuncAddressSupport>
+    </AddressTypeSupport>
+    <reqInfo>
+      <reqHeader>0x27 0x0A </reqHeader>
+      <reqHeaderByteLen>0x00000002</reqHeaderByteLen>
+      <reqDataByteLen>0x00000004</reqDataByteLen>
+      <reqDataFromManualInput>false</reqDataFromManualInput>
+      <DataGrid_ReqDataBufferLinkIdx>0</DataGrid_ReqDataBufferLinkIdx>
+      <reqData />
+    </reqInfo>
+    <respInfo>
+      <respHeader>0x67 0x0A </respHeader>
+      <respHeaderByteLen>0x00000002</respHeaderByteLen>
+      <respDataByteLen>0x00000000</respDataByteLen>
+      <respDataBuff></respDataBuff>
+    </respInfo>
+    <TxDelayTimeout>
+      <Timeout_ms>0x00000000</Timeout_ms>
+    </TxDelayTimeout>
+  </FlowStep>
+  <FlowStep FlowIndex="0x07" FlowName="写入指纹">
+    <AddressTypeSupport>
+      <PhyAddressSupport>true</PhyAddressSupport>
+      <FuncAddressSupport>true</FuncAddressSupport>
+    </AddressTypeSupport>
+    <reqInfo>
+      <reqHeader>0x2E 0xF1 0x84 </reqHeader>
+      <reqHeaderByteLen>0x00000003</reqHeaderByteLen>
+      <reqDataByteLen>0x00000009</reqDataByteLen>
+      <reqDataFromManualInput>true</reqDataFromManualInput>
+      <DataGrid_ReqDataBufferLinkIdx>0</DataGrid_ReqDataBufferLinkIdx>
+      <reqData>0x12 0x34 0x56 0x78 0x90 0xAB 0xCD 0xEF 0xAA </reqData>
+    </reqInfo>
+    <respInfo>
+      <respHeader>0x6E 0xF1 0x84 </respHeader>
+      <respHeaderByteLen>0x00000003</respHeaderByteLen>
+      <respDataByteLen>0x00000000</respDataByteLen>
+      <respDataBuff></respDataBuff>
+    </respInfo>
+    <TxDelayTimeout>
+      <Timeout_ms>0x00000000</Timeout_ms>
+    </TxDelayTimeout>
+  </FlowStep>
+  <FlowStep FlowIndex="0x08" FlowName="驱动数据下载请求">
+    <AddressTypeSupport>
+      <PhyAddressSupport>true</PhyAddressSupport>
+      <FuncAddressSupport>true</FuncAddressSupport>
+    </AddressTypeSupport>
+    <reqInfo>
+      <reqHeader>0x34 0x00 0x44 </reqHeader>
+      <reqHeaderByteLen>0x00000003</reqHeaderByteLen>
+      <reqDataByteLen>0x00000008</reqDataByteLen>
+      <reqDataFromManualInput>true</reqDataFromManualInput>
+      <DataGrid_ReqDataBufferLinkIdx>0</DataGrid_ReqDataBufferLinkIdx>
+      <reqData>0x20 0x00 0x33 0xF0 0x00 0x00 0x0C 0x00 </reqData>
+    </reqInfo>
+    <respInfo>
+      <respHeader>0x74 </respHeader>
+      <respHeaderByteLen>0x00000001</respHeaderByteLen>
+      <respDataByteLen>0x00000003</respDataByteLen>
+      <respDataBuff>0x00 0x00 0x00 </respDataBuff>
+    </respInfo>
+    <TxDelayTimeout>
+      <Timeout_ms>0x00000000</Timeout_ms>
+    </TxDelayTimeout>
+  </FlowStep>
+  <FlowStep FlowIndex="0x09" FlowName="数据传输">
+    <AddressTypeSupport>
+      <PhyAddressSupport>true</PhyAddressSupport>
+      <FuncAddressSupport>true</FuncAddressSupport>
+    </AddressTypeSupport>
+    <reqInfo>
+      <reqHeader>0x36 </reqHeader>
+      <reqHeaderByteLen>0x00000001</reqHeaderByteLen>
+      <reqDataByteLen>0x00000400</reqDataByteLen>
+      <reqDataFromManualInput>false</reqDataFromManualInput>
+      <DataGrid_ReqDataBufferLinkIdx>0</DataGrid_ReqDataBufferLinkIdx>
+      <reqData />
+    </reqInfo>
+    <respInfo>
+      <respHeader>0x76 </respHeader>
+      <respHeaderByteLen>0x00000001</respHeaderByteLen>
+      <respDataByteLen>0x00000001</respDataByteLen>
+      <respDataBuff>0x00 </respDataBuff>
+    </respInfo>
+    <TxDelayTimeout>
+      <Timeout_ms>0x00000000</Timeout_ms>
+    </TxDelayTimeout>
+  </FlowStep>
+  <FlowStep FlowIndex="0x0A" FlowName="数据结束传输">
+    <AddressTypeSupport>
+      <PhyAddressSupport>true</PhyAddressSupport>
+      <FuncAddressSupport>true</FuncAddressSupport>
+    </AddressTypeSupport>
+    <reqInfo>
+      <reqHeader>0x37 </reqHeader>
+      <reqHeaderByteLen>0x00000001</reqHeaderByteLen>
+      <reqDataByteLen>0x00000000</reqDataByteLen>
+      <reqDataFromManualInput>false</reqDataFromManualInput>
+      <DataGrid_ReqDataBufferLinkIdx>0</DataGrid_ReqDataBufferLinkIdx>
+      <reqData />
+    </reqInfo>
+    <respInfo>
+      <respHeader>0x77 </respHeader>
+      <respHeaderByteLen>0x00000001</respHeaderByteLen>
+      <respDataByteLen>0x00000000</respDataByteLen>
+      <respDataBuff></respDataBuff>
+    </respInfo>
+    <TxDelayTimeout>
+      <Timeout_ms>0x00000000</Timeout_ms>
+    </TxDelayTimeout>
+  </FlowStep>
+  <FlowStep FlowIndex="0x0B" FlowName="驱动程序校验">
+    <AddressTypeSupport>
+      <PhyAddressSupport>true</PhyAddressSupport>
+      <FuncAddressSupport>true</FuncAddressSupport>
+    </AddressTypeSupport>
+    <reqInfo>
+      <reqHeader>0x31 0x01 0x02 0x02 </reqHeader>
+      <reqHeaderByteLen>0x00000004</reqHeaderByteLen>
+      <reqDataByteLen>0x0000000C</reqDataByteLen>
+      <reqDataFromManualInput>false</reqDataFromManualInput>
+      <DataGrid_ReqDataBufferLinkIdx>0</DataGrid_ReqDataBufferLinkIdx>
+      <reqData />
+    </reqInfo>
+    <respInfo>
+      <respHeader>0x71 0x01 0x02 0x02 </respHeader>
+      <respHeaderByteLen>0x00000004</respHeaderByteLen>
+      <respDataByteLen>0x00000001</respDataByteLen>
+      <respDataBuff>0x00 </respDataBuff>
+    </respInfo>
+    <TxDelayTimeout>
+      <Timeout_ms>0x00000000</Timeout_ms>
+    </TxDelayTimeout>
+  </FlowStep>
+  <FlowStep FlowIndex="0x0C" FlowName="应用程序擦除">
+    <AddressTypeSupport>
+      <PhyAddressSupport>true</PhyAddressSupport>
+      <FuncAddressSupport>true</FuncAddressSupport>
+    </AddressTypeSupport>
+    <reqInfo>
+      <reqHeader>0x31 0x01 0xFF 0x00 </reqHeader>
+      <reqHeaderByteLen>0x00000004</reqHeaderByteLen>
+      <reqDataByteLen>0x00000008</reqDataByteLen>
+      <reqDataFromManualInput>false</reqDataFromManualInput>
+      <DataGrid_ReqDataBufferLinkIdx>1</DataGrid_ReqDataBufferLinkIdx>
+      <reqData />
+    </reqInfo>
+    <respInfo>
+      <respHeader>0x71 0x01 0xFF 0x00 </respHeader>
+      <respHeaderByteLen>0x00000004</respHeaderByteLen>
+      <respDataByteLen>0x00000001</respDataByteLen>
+      <respDataBuff>0x00 </respDataBuff>
+    </respInfo>
+    <TxDelayTimeout>
+      <Timeout_ms>0x00000000</Timeout_ms>
+    </TxDelayTimeout>
+  </FlowStep>
+  <FlowStep FlowIndex="0x0D" FlowName="应用程序下载请求">
+    <AddressTypeSupport>
+      <PhyAddressSupport>true</PhyAddressSupport>
+      <FuncAddressSupport>true</FuncAddressSupport>
+    </AddressTypeSupport>
+    <reqInfo>
+      <reqHeader>0x34 0x00 0x44 </reqHeader>
+      <reqHeaderByteLen>0x00000003</reqHeaderByteLen>
+      <reqDataByteLen>0x00000008</reqDataByteLen>
+      <reqDataFromManualInput>true</reqDataFromManualInput>
+      <DataGrid_ReqDataBufferLinkIdx>0</DataGrid_ReqDataBufferLinkIdx>
+      <reqData>0x00 0x01 0x00 0x00 0x00 0x02 0x80 0x00 </reqData>
+    </reqInfo>
+    <respInfo>
+      <respHeader>0x74 </respHeader>
+      <respHeaderByteLen>0x00000001</respHeaderByteLen>
+      <respDataByteLen>0x00000003</respDataByteLen>
+      <respDataBuff>0x00 0x00 0x00 </respDataBuff>
+    </respInfo>
+    <TxDelayTimeout>
+      <Timeout_ms>0x00000000</Timeout_ms>
+    </TxDelayTimeout>
+  </FlowStep>
+  <FlowStep FlowIndex="0x0E" FlowName="数据传输">
+    <AddressTypeSupport>
+      <PhyAddressSupport>true</PhyAddressSupport>
+      <FuncAddressSupport>true</FuncAddressSupport>
+    </AddressTypeSupport>
+    <reqInfo>
+      <reqHeader>0x36 </reqHeader>
+      <reqHeaderByteLen>0x00000001</reqHeaderByteLen>
+      <reqDataByteLen>0x00000400</reqDataByteLen>
+      <reqDataFromManualInput>false</reqDataFromManualInput>
+      <DataGrid_ReqDataBufferLinkIdx>0</DataGrid_ReqDataBufferLinkIdx>
+      <reqData />
+    </reqInfo>
+    <respInfo>
+      <respHeader>0x76 </respHeader>
+      <respHeaderByteLen>0x00000001</respHeaderByteLen>
+      <respDataByteLen>0x00000001</respDataByteLen>
+      <respDataBuff>0x00 </respDataBuff>
+    </respInfo>
+    <TxDelayTimeout>
+      <Timeout_ms>0x00000000</Timeout_ms>
+    </TxDelayTimeout>
+  </FlowStep>
+  <FlowStep FlowIndex="0x0F" FlowName="数据结束传输">
+    <AddressTypeSupport>
+      <PhyAddressSupport>true</PhyAddressSupport>
+      <FuncAddressSupport>true</FuncAddressSupport>
+    </AddressTypeSupport>
+    <reqInfo>
+      <reqHeader>0x37 </reqHeader>
+      <reqHeaderByteLen>0x00000001</reqHeaderByteLen>
+      <reqDataByteLen>0x00000000</reqDataByteLen>
+      <reqDataFromManualInput>false</reqDataFromManualInput>
+      <DataGrid_ReqDataBufferLinkIdx>0</DataGrid_ReqDataBufferLinkIdx>
+      <reqData />
+    </reqInfo>
+    <respInfo>
+      <respHeader>0x77 </respHeader>
+      <respHeaderByteLen>0x00000001</respHeaderByteLen>
+      <respDataByteLen>0x00000000</respDataByteLen>
+      <respDataBuff></respDataBuff>
+    </respInfo>
+    <TxDelayTimeout>
+      <Timeout_ms>0x00000000</Timeout_ms>
+    </TxDelayTimeout>
+  </FlowStep>
+  <FlowStep FlowIndex="0x10" FlowName="应用程序校验">
+    <AddressTypeSupport>
+      <PhyAddressSupport>true</PhyAddressSupport>
+      <FuncAddressSupport>true</FuncAddressSupport>
+    </AddressTypeSupport>
+    <reqInfo>
+      <reqHeader>0x31 0x01 0x02 0x02 </reqHeader>
+      <reqHeaderByteLen>0x00000004</reqHeaderByteLen>
+      <reqDataByteLen>0x0000000C</reqDataByteLen>
+      <reqDataFromManualInput>false</reqDataFromManualInput>
+      <DataGrid_ReqDataBufferLinkIdx>2</DataGrid_ReqDataBufferLinkIdx>
+      <reqData />
+    </reqInfo>
+    <respInfo>
+      <respHeader>0x71 0x01 0x02 0x02 </respHeader>
+      <respHeaderByteLen>0x00000004</respHeaderByteLen>
+      <respDataByteLen>0x00000001</respDataByteLen>
+      <respDataBuff>0x00 </respDataBuff>
+    </respInfo>
+    <TxDelayTimeout>
+      <Timeout_ms>0x00000000</Timeout_ms>
+    </TxDelayTimeout>
+  </FlowStep>
+  <FlowStep FlowIndex="0x11" FlowName="应用程序兼容性">
+    <AddressTypeSupport>
+      <PhyAddressSupport>true</PhyAddressSupport>
+      <FuncAddressSupport>true</FuncAddressSupport>
+    </AddressTypeSupport>
+    <reqInfo>
+      <reqHeader>0x31 0x01 0xFF 0x01 </reqHeader>
+      <reqHeaderByteLen>0x00000004</reqHeaderByteLen>
+      <reqDataByteLen>0x00000000</reqDataByteLen>
+      <reqDataFromManualInput>false</reqDataFromManualInput>
+      <DataGrid_ReqDataBufferLinkIdx>0</DataGrid_ReqDataBufferLinkIdx>
+      <reqData />
+    </reqInfo>
+    <respInfo>
+      <respHeader>0x71 0x01 0xFF 0x01 </respHeader>
+      <respHeaderByteLen>0x00000004</respHeaderByteLen>
+      <respDataByteLen>0x00000001</respDataByteLen>
+      <respDataBuff>0x00 </respDataBuff>
+    </respInfo>
+    <TxDelayTimeout>
+      <Timeout_ms>0x00000000</Timeout_ms>
+    </TxDelayTimeout>
+  </FlowStep>
+  <FlowStep FlowIndex="0x12" FlowName="复位">
+    <AddressTypeSupport>
+      <PhyAddressSupport>true</PhyAddressSupport>
+      <FuncAddressSupport>true</FuncAddressSupport>
+    </AddressTypeSupport>
+    <reqInfo>
+      <reqHeader>0x11 0x01 </reqHeader>
+      <reqHeaderByteLen>0x00000002</reqHeaderByteLen>
+      <reqDataByteLen>0x00000000</reqDataByteLen>
+      <reqDataFromManualInput>false</reqDataFromManualInput>
+      <DataGrid_ReqDataBufferLinkIdx>0</DataGrid_ReqDataBufferLinkIdx>
+      <reqData />
+    </reqInfo>
+    <respInfo>
+      <respHeader>0x51 0x01 </respHeader>
+      <respHeaderByteLen>0x00000002</respHeaderByteLen>
+      <respDataByteLen>0x00000000</respDataByteLen>
+      <respDataBuff></respDataBuff>
+    </respInfo>
+    <TxDelayTimeout>
+      <Timeout_ms>0x00000064</Timeout_ms>
+    </TxDelayTimeout>
+  </FlowStep>
+  <FlowStep FlowIndex="0x13" FlowName="切换到默认会话模式">
+    <AddressTypeSupport>
+      <PhyAddressSupport>false</PhyAddressSupport>
+      <FuncAddressSupport>true</FuncAddressSupport>
+    </AddressTypeSupport>
+    <reqInfo>
+      <reqHeader>0x10 0x81 </reqHeader>
+      <reqHeaderByteLen>0x00000002</reqHeaderByteLen>
+      <reqDataByteLen>0x00000000</reqDataByteLen>
+      <reqDataFromManualInput>false</reqDataFromManualInput>
+      <DataGrid_ReqDataBufferLinkIdx>0</DataGrid_ReqDataBufferLinkIdx>
+      <reqData />
+    </reqInfo>
+    <respInfo>
+      <respHeader></respHeader>
+      <respHeaderByteLen>0x00000000</respHeaderByteLen>
+      <respDataByteLen>0x00000000</respDataByteLen>
+      <respDataBuff></respDataBuff>
+    </respInfo>
+    <TxDelayTimeout>
+      <Timeout_ms>0x00000064</Timeout_ms>
+    </TxDelayTimeout>
+  </FlowStep>
+  <FlowStep FlowIndex="0x14" FlowName="清除故障码">
+    <AddressTypeSupport>
+      <PhyAddressSupport>true</PhyAddressSupport>
+      <FuncAddressSupport>true</FuncAddressSupport>
+    </AddressTypeSupport>
+    <reqInfo>
+      <reqHeader>0x14 0xFF 0xFF 0xFF </reqHeader>
+      <reqHeaderByteLen>0x00000004</reqHeaderByteLen>
+      <reqDataByteLen>0x00000000</reqDataByteLen>
+      <reqDataFromManualInput>false</reqDataFromManualInput>
+      <DataGrid_ReqDataBufferLinkIdx>0</DataGrid_ReqDataBufferLinkIdx>
+      <reqData />
+    </reqInfo>
+    <respInfo>
+      <respHeader>0x54 </respHeader>
+      <respHeaderByteLen>0x00000001</respHeaderByteLen>
+      <respDataByteLen>0x00000000</respDataByteLen>
+      <respDataBuff></respDataBuff>
+    </respInfo>
+    <TxDelayTimeout>
+      <Timeout_ms>0x00000000</Timeout_ms>
+    </TxDelayTimeout>
+  </FlowStep>
+</FlowInfo>

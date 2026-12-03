@@ -1,0 +1,158 @@
+/*
+ * Copyright (c) 2022, Shenzhen CVA Innovation CO.,LTD
+ * All rights reserved.
+ *
+ * Shenzhen CVA Innovation CO.,LTD (CVA chip) is supplying this file for use
+ * exclusively with CVA's microcontroller products. This file can be freely
+ * distributed within development tools that are supporting such microcontroller
+ * products.
+ *
+ * THIS SOFTWARE IS PROVIDED "AS IS".  NO WARRANTIES, WHETHER EXPRESS, IMPLIED
+ * OR STATUTORY, INCLUDING, BUT NOT LIMITED TO, IMPLIED WARRANTIES OF
+ * MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE APPLY TO THIS SOFTWARE.
+ * CVA SHALL NOT, IN ANY CIRCUMSTANCES, BE LIABLE FOR SPECIAL, INCIDENTAL,
+ * OR CONSEQUENTIAL DAMAGES, FOR ANY REASON WHATSOEVER.
+ */
+
+/*! \brief Monitors the SOSC clock and generates an interrupt if it exceeds
+ *         the allowable error range
+ */
+
+/*******************************************************************************
+ * the includes
+ ******************************************************************************/
+
+#include "mcu.h"
+
+/*******************************************************************************
+ * the defines
+ ******************************************************************************/
+
+/*******************************************************************************
+ * the typedefs
+ ******************************************************************************/
+
+/*******************************************************************************
+ * the globals
+ ******************************************************************************/
+
+McuType mcu;
+
+/*******************************************************************************
+ * the declarations
+ ******************************************************************************/
+
+static void Cmu_Sosc_Init(void);
+
+/*******************************************************************************
+ * the functions
+ ******************************************************************************/
+
+/*! \brief The CMU SOSC interrupt handle function.
+ * \param[in] none
+ * \return none
+ */
+void CMU_Handler(void)
+{
+    if(CmuDrv_IsFreqHighEventAcvt(&mcu.cmuSoscDrv) || CmuDrv_IsFreqLowEventAcvt(&mcu.cmuSoscDrv))
+    {
+        /* disable CMUP and clear high / low flag to suppress event */
+        CmuDrv_EnableFreqCheck(&mcu.cmuSoscDrv, false);
+        CmuDrv_ClearFreqHighEventFlag(&mcu.cmuSoscDrv);
+        CmuDrv_ClearFreqLowEventFlag(&mcu.cmuSoscDrv);
+    }
+}
+
+/*! \brief The main function for the project.
+ * \param[in] none
+ * return none
+ */
+int main(void)
+{
+    /* MCU init */
+    Mcu_Init(&mcu);
+
+    /* CMU SOSC init */
+    Cmu_Sosc_Init();
+
+    while(1)
+    {
+        ;
+    }
+}
+
+/*! \brief The CMU SOSC config for the project.
+ * \param[in] none
+ * \return none
+ */
+static void Cmu_Sosc_Init(void)
+{
+    uint32_t                     sircClkFreq = 0;
+    uint32_t                     soscClkFreq = 0;
+    uint32_t                     tryCnt = 0;
+    ClockDrv_ModuleClkConfigType clockConfig;
+    CmuDrv_ConfigType            cmusConfig;
+
+    tryCnt = 0;
+    /* get SIRC clock frequency */
+    while((false == ClockDrv_GetFreq(&mcu.clockDrv, CLOCKDRV_SIRC, &sircClkFreq)) && (tryCnt < 10))
+    {
+        /* get SIRC clock frequency failed, try reconfig SIRC */
+        clockConfig.gating = true;
+        ClockDrv_ConfigureClock(&mcu.clockDrv, CLOCKDRV_SIRC, &clockConfig);
+        tryCnt++;
+    }
+
+    /* get SIRC clock frequency failed 10 timers, return*/
+    if(tryCnt >= 10)
+    {
+        return;
+    }
+
+    /* polyspace-begin DEFECT:USELESS_IF [No action planned:Medium] "Still reserve though it's maybe unreachable" */
+    tryCnt = 0;
+    /* get SOSC clock frequency */
+    while((false == ClockDrv_GetFreq(&mcu.clockDrv, CLOCKDRV_SOSC, &soscClkFreq)) && (tryCnt < 10))
+    {
+        /* get SOSC clock frequency failed, try reconfig SIRC */
+        clockConfig.gating = true;
+        ClockDrv_ConfigureClock(&mcu.clockDrv, CLOCKDRV_SOSC, &clockConfig);
+        tryCnt++;
+    }
+
+    /* get SOSC clock frequency failed 10 timers, return*/
+    if(tryCnt >= 10)
+    {
+        return;
+    }
+
+    /* enable CMU SOSC clock */
+    clockConfig.gating = true;
+    ClockDrv_ConfigureClock(&mcu.clockDrv, CLOCKDRV_CMUS, &clockConfig);
+
+    /* get the default config value of CMUP */
+    CmuDrv_GetDefaultConfig(&cmusConfig);
+
+    /* set reference clock counter, The ideal number of detection clocks: Monitor_Clk / Ref_Clk * REF_CNT */
+    cmusConfig.refClkCnt = 5000u;
+    /* set monitor clock max counter, deviation +5%, CMU Internal consumption 6 monitor clk */
+    cmusConfig.highRefFreq = (uint32_t)((double)soscClkFreq / sircClkFreq * 5000 * 1.05 + 6);
+    /* set monitor clock min counter, deviation -5%, CMU Internal consumption 6 monitor clk */
+    cmusConfig.lowRefFreq = (uint32_t)((double)soscClkFreq / sircClkFreq * 5000 * 0.95 - 6);
+    /* enable frequency too high and too low interrupt, disable reset */
+    cmusConfig.highFreqEventSt = CMUDRV_ENABLE_INT_DISABLE_RST;
+    cmusConfig.lowFreqEventSt  = CMUDRV_ENABLE_INT_DISABLE_RST;
+    CmuDrv_Configure(&mcu.cmuSoscDrv, &cmusConfig);
+
+    if((cmusConfig.highFreqEventSt == CMUDRV_ENABLE_INT_DISABLE_RST) || (cmusConfig.lowFreqEventSt == CMUDRV_ENABLE_INT_DISABLE_RST))
+    {
+        /* set preempt priority and sub priority */
+        IrqDrv_SetPriority(CMU_IRQn, 1, 0);
+        /* enable interrupt */
+        NVIC_EnableIRQ(CMU_IRQn);
+    }
+
+    /* enable CMU SOSC */
+    CmuDrv_EnableFreqCheck(&mcu.cmuSoscDrv, true);
+    /* polyspace-end DEFECT:USELESS_IF [No action planned:Medium] "Still reserve though it's maybe unreachable" */
+}

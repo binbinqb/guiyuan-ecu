@@ -1,0 +1,160 @@
+#! armclang --target=arm-arm-none-eabi -mcpu=cortex-m0plus -xc -E
+
+/*
+** ###################################################################
+**     Processor:           M0118
+**     Compiler:            ARM Compiler
+**
+**     Copyright (c) 2022, Shenzhen CVA Innovation CO.,LTD
+**     All rights reserved.
+**
+**     Shenzhen CVA Innovation CO.,LTD (CVA chip) is supplying this file for use
+**     exclusively with CVA's microcontroller products. This file can be freely
+**     distributed within development tools that are supporting such microcontroller
+**     products.
+** 
+**     THIS SOFTWARE IS PROVIDED "AS IS".  NO WARRANTIES, WHETHER EXPRESS, IMPLIED
+**     OR STATUTORY, INCLUDING, BUT NOT LIMITED TO, IMPLIED WARRANTIES OF
+**     MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE APPLY TO THIS SOFTWARE.
+**     CVA SHALL NOT, IN ANY CIRCUMSTANCES, BE LIABLE FOR SPECIAL, INCIDENTAL,
+**     OR CONSEQUENTIAL DAMAGES, FOR ANY REASON WHATSOEVER.
+**
+**     http:                 www.cvachip.com
+**
+** ###################################################################
+*/
+
+/* If symbol __flash_vector_table__=1 is defined at link time
+ * the interrupt vector will not be copied to RAM.
+ * Warning: Using the interrupt vector from FLASH will not allow
+ * INT_SYS_InstallHandler because the section is Read Only.
+ */
+/* If symbol __flash_vector_table__=1 is defined at link time
+ * than symbol must also be defined for assembling startup_*.s
+ */
+ 
+//#define  __flash_vector_table__  
+
+#if (defined(__flash_vector_table__))
+  #define __ram_vector_table_size__    0x00000000
+#else
+  #define __ram_vector_table_size__    0x000000C0
+#endif  
+	
+#define m_interrupts_start    		   0x00000000
+
+#define m_interrupts_size              0x000000C0
+
+#define m_flash_config_start           0x00000400
+#define m_flash_config_size            0x00000020
+
+#define m_text_start                   m_flash_config_start + m_flash_config_size
+#define m_text_size                    0x10000 - m_text_start
+
+#define m_interrupts_ram_start         0x20000000
+#define m_interrupts_ram_size          __ram_vector_table_size__
+/* .data space */
+#define m_data_start                   m_interrupts_ram_start + __ram_vector_table_size__
+#define m_data_size                    0x00002000
+/* .bss stack ... */
+#define m_data_2_start                 m_data_start + m_data_size
+/* make sure the flash driver map start address is equal to the value that defined in bootloader_cfg */	
+#define m_data_2_size                  0x00003BF0 - __ram_vector_table_size__
+
+/* Flash driver space: 2K Bytes */
+#define m_ram_flash_driver_map_start   m_data_2_start + m_data_2_size
+#define m_ram_flash_driver_map_size    0x00000010
+
+#define m_ram_flash_driver_start 	   m_ram_flash_driver_map_start + m_ram_flash_driver_map_size
+#define m_ram_flash_driver_size        0x800 - m_ram_flash_driver_map_size
+
+/* No initial Ram space: 16 Bytes */
+#define m_no_init_ram_start            0x200063F0
+#define m_no_init_ram_size             0x10
+
+/* Sizes */
+#if (defined(__stack_size__))
+  #define Stack_Size                   __stack_size__
+#else
+  #define Stack_Size                   0x00000400
+#endif
+
+#if (defined(__heap_size__))
+  #define Heap_Size                    __heap_size__
+#else
+  #define Heap_Size                    0x00000000
+#endif
+
+LR_m_text m_interrupts_start m_interrupts_size + m_text_size
+{ ; load region size_region   
+
+VECTOR_ROM m_interrupts_start m_interrupts_size {
+    startup_M011x.o (RESET +First)
+  }
+  
+#if (defined(__flash_vector_table__))
+  VECTOR_RAM m_interrupts_ram_start EMPTY 0 {
+
+  }
+#else
+
+VECTOR_RAM m_interrupts_ram_start EMPTY m_interrupts_ram_size {
+
+  }
+#endif
+	
+ER_m_flash_config m_flash_config_start FIXED m_flash_config_size { ; load address = execution address
+    * (FlashConfig)
+  }
+
+  ER_m_text_const m_text_start { ; load address = execution address
+    .ANY (.bootloaderInfo)
+    .ANY (+RO-DATA)
+  }
+
+  ER_m_text +0 m_text_size { ; load address = execution address
+    * (InRoot$$Sections)
+    .ANY (+RO)
+  }
+
+  RW_m_data m_data_start { ; RW data
+    .ANY (+RW-DATA)
+  }
+
+  RW_m_code +0 m_data_size { ; RW data
+    .ANY (.code_ram)
+  }
+
+  RW_m_no_init_ram_section m_no_init_ram_start UNINIT m_no_init_ram_size {
+    .ANY (.bss.no_init)  /* Keep section even if not referenced. */
+  }
+  
+  /* Custom Section Block that can be used to place data at absolute address. */
+  /* Use __attribute__((section (".customSection"))) to place data here. */
+  RW_m_custom_section m_data_2_start ALIGN 0x4 {
+    .ANY (.customSection)  /* Keep section even if not referenced. */
+  }
+
+  RW_m_data_2 +0 m_data_2_size-Stack_Size-Heap_Size { ; RW data
+    .ANY (+ZI)
+  }
+
+  ARM_LIB_HEAP ((ImageLimit(RW_m_data_2) == m_data_2_start) ? m_data_2_start : +0) EMPTY Heap_Size { ; Heap region growing up
+  }
+
+  ARM_LIB_STACK m_data_2_start + m_data_2_size EMPTY -Stack_Size { ; Stack region growing down
+  }
+  
+}
+
+LR_m_flash m_ram_flash_driver_map_start m_ram_flash_driver_map_size + m_ram_flash_driver_size
+{
+ RW_ram_flash_driver_map_zone m_ram_flash_driver_map_start m_ram_flash_driver_map_size{
+	.ANY (.ram_flash_driver_map)  /* Keep section even if not referenced. */
+  }
+  
+  RW_ram_flash_driver_zone m_ram_flash_driver_start m_ram_flash_driver_size{
+	.ANY (.ram_flash_driver)  /* Keep section even if not referenced. */
+  }
+}
+

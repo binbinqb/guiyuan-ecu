@@ -1,0 +1,417 @@
+/*@!Encoding:936*/
+includes
+{
+    
+}
+
+variables
+{
+    /* The max byte to be writted into memory */
+    const long fileDataBuffSize = 0xFFFFF;
+  
+    enum FileObjectType 
+    {
+        FILE_OBJECT_NONE = 0,
+        FILE_OBJECT_FLASH_DRIVER,
+        FILE_OBJECT_APP,
+        FILE_OBJECT_DATA,
+    
+        FILE_OBJUECT_NUM
+    }; 
+    
+    enum FileNameType
+    {
+        FILE_TYPE_NONE = 0,
+        FILE_TYPE_SX,
+        FILE_TYPE_HEX,
+        FILE_TYPE_BIN,
+        
+        FILE_TYPE_NUM
+    };
+  
+    struct FileDataInfoType 
+    {
+        long startAddress;
+        long dataByteSize;
+    
+        byte dataBuffer[fileDataBuffSize];
+        long crc;
+    };
+    
+
+    struct FileDataInfoType gFile_List[FILE_OBJUECT_NUM];
+}
+
+byte File_CharToHex(char ch)
+{
+    byte  val = 0;
+    if ( ch >= '0' && ch <= '9')
+    {
+        val = ch - '0';      
+    }
+    if ( ch >= 'a' && ch <= 'f')
+    {
+        val = (ch - 'a') + 10;      
+    }
+    if ( ch >= 'A' && ch <= 'F')
+    {
+        val = (ch - 'A') + 10;       
+    }
+
+    return val;
+}
+
+enum FileNameType File_GetFileNameType(char filePath[])
+{
+    enum FileNameType rtn;
+    
+    if((strstr_regex(filePath, ".s19")  != -1) ||
+       (strstr_regex(filePath, ".sx")   != -1) ||
+       (strstr_regex(filePath, ".srec") != -1))
+    {
+        rtn = FILE_TYPE_SX ;
+    }
+    else if(strstr_regex(filePath, ".hex") != -1)
+    {
+        rtn = FILE_TYPE_HEX;
+    }
+    else if(strstr_regex(filePath, ".bin") != -1)
+    {
+        rtn = FILE_TYPE_BIN;
+    }
+    else
+    {
+        rtn = FILE_TYPE_NONE;
+    }
+    
+    return rtn;
+}
+
+byte File_SxFileRead(enum FileObjectType fileObj, char filePath[])
+{
+    byte readErrSt = 0;
+    dword fileHandle; 
+
+    fileHandle = openFileRead(filePath, 0);
+    if(fileHandle != 0)
+    {
+        /* Filled the local data buffer with 0x00 */
+        if((fileObj < FILE_OBJUECT_NUM) && (fileObj > FILE_OBJECT_NONE))
+        {
+            byte getMemoryStartAddressDone = 0;
+            char lineString[128];
+            long i = 0;
+          
+            getMemoryStartAddressDone = 0;
+            gFile_List[fileObj].startAddress = 0;
+            gFile_List[fileObj].dataByteSize = 0;
+            gFile_List[fileObj].crc = 0;
+          
+            for(i = 0; i < fileDataBuffSize; i++)
+            {
+                gFile_List[fileObj].dataBuffer[i] = 0x00;
+            }
+          
+            while((fileGetString(lineString, elCount(lineString), fileHandle) != 0) && (readErrSt == 0))
+            {
+                if(lineString[0] == 'S')
+                {
+                    byte lineByteNums = 0;
+                    byte x = 0, memAddressSizeLen = 0, validDataLine = 0, validDataCharIdx = 0;
+              
+                    switch(lineString[1]) 
+                    {
+                        case '1':
+                        /* Get the current line address size length */
+                        memAddressSizeLen = 2;
+                        /* Get the first valid data char index in the current line */
+                        validDataCharIdx = 8;
+                        /* Indicate the current line have valid datas */
+                        validDataLine = 1;
+                        
+                        if(getMemoryStartAddressDone == 0)
+                        {
+                            getMemoryStartAddressDone = 1;
+                            /* From the first valid line to Get the start memory address */
+                            gFile_List[fileObj].startAddress =  File_CharToHex(lineString[4]) * 0x1000 + File_CharToHex(lineString[5]) * 0x100 + 
+                                                                File_CharToHex(lineString[6]) * 0x10 + File_CharToHex(lineString[7]);
+                        }
+                        break;
+                  
+                        case '2':
+                        /* Get the current line address size length */
+                        memAddressSizeLen = 3;
+                        /* Get the first valid data char index in the current line */
+                        validDataCharIdx = 10;
+                        /* Indicate the current line have valid datas */
+                        validDataLine = 1;
+                        
+                        if(getMemoryStartAddressDone == 0)
+                        {
+                            getMemoryStartAddressDone = 1;
+                            /* From the first valid line to Get the start memory address */
+                          gFile_List[fileObj].startAddress = File_CharToHex(lineString[4]) * 0x100000 + File_CharToHex(lineString[5]) * 0x10000 + 
+                                                       File_CharToHex(lineString[6]) * 0x1000 + File_CharToHex(lineString[7]) * 0x100 + 
+                                                       File_CharToHex(lineString[8]) * 0x10 + File_CharToHex(lineString[9]);
+                        }
+                        break;
+                          
+                        case '3':
+                        /* Get the current line address size length */
+                        memAddressSizeLen = 4;
+                        /* Get the first valid data char index in the current line */
+                        validDataCharIdx = 12;
+                        /* Indicate the current line have valid datas */
+                        validDataLine = 1;
+                        
+                        if(getMemoryStartAddressDone == 0)
+                        {
+                            getMemoryStartAddressDone = 1;
+                            /* Frome the first valid line to Get the start memory address */
+                            gFile_List[fileObj].startAddress = File_CharToHex(lineString[4]) * 0x10000000 + File_CharToHex(lineString[5]) * 0x1000000 + 
+                                                         File_CharToHex(lineString[6]) * 0x100000 + File_CharToHex(lineString[7]) * 0x10000 + 
+                                                         File_CharToHex(lineString[8]) * 0x1000 + File_CharToHex(lineString[9]) * 0x100 + 
+                                                         File_CharToHex(lineString[10]) * 0x10 + File_CharToHex(lineString[11]);
+                        }
+                        break;
+                          
+                        default:
+                        memAddressSizeLen = 0;
+                        validDataLine = 0;
+                        break;
+                    }
+              
+                    /* Check the current line have the valid data */
+                    if(validDataLine != 0)
+                    {
+                        byte charIdx = 0;
+                    
+                        validDataLine = 0;
+                    
+                        /* Get the current line byte nums */
+                        lineByteNums = File_CharToHex(lineString[2]) * 0x10 + File_CharToHex(lineString[3]);
+                    
+                        /* The valid data len is equal to  lineByteNums - memAddressSizeLen - crc(1byte) */
+                        for(i = 0; i< lineByteNums - (memAddressSizeLen + 1); i++)
+                        {
+                            gFile_List[fileObj].dataBuffer[gFile_List[fileObj].dataByteSize] = File_CharToHex(lineString[i*2 + validDataCharIdx]) * 0x10 + 
+                                                                                               File_CharToHex(lineString[i*2 + validDataCharIdx + 1]);
+                            gFile_List[fileObj].dataByteSize++;
+                        }
+                    }
+                }
+            }
+        }
+        else
+        {
+            readErrSt = 1;
+        }
+    }
+    else
+    {
+        readErrSt = 1;
+    }
+  
+    fileClose(fileHandle);
+  
+    return readErrSt;
+}
+
+byte File_HexFileRead(enum FileObjectType fileObj, char filePath[])
+{
+    byte readErrSt = 0;
+    dword fileHandle; 
+  
+    fileHandle = openFileRead(filePath, 0);      
+    if(fileHandle != 0)
+    {
+        /* Filled the local data buffer with 0x00 */
+        if((fileObj < FILE_OBJUECT_NUM) && (fileObj > FILE_OBJECT_NONE))
+        {
+            char lineString[128];
+            long i = 0;
+          
+            gFile_List[fileObj].startAddress = 0;
+            gFile_List[fileObj].dataByteSize = 0;
+            gFile_List[fileObj].crc = 0;
+          
+            for(i = 0; i < fileDataBuffSize; i++)
+            {
+                gFile_List[fileObj].dataBuffer[i] = 0x00;
+            } 
+            
+            while((fileGetString(lineString, elCount(lineString), fileHandle) != 0) && (readErrSt == 0))
+            {
+                if(lineString[0] == ':')
+                {
+                    byte currentLineByteLen = 0;
+                    byte dataRecordType = 0;
+                    long offsetAddress = 0, currentStartAddress = 0;
+                    
+                    /* Get the current valid data length */
+                    currentLineByteLen = File_CharToHex(lineString[1]) * 0x10 + 
+                                         File_CharToHex(lineString[2]);
+                    
+                    /* Get the offset address */
+                    offsetAddress = File_CharToHex(lineString[3]) * 0x1000 + 
+                                    File_CharToHex(lineString[4]) * 0x100 + 
+                                    File_CharToHex(lineString[5]) * 0x10+ 
+                                    File_CharToHex(lineString[6]);
+                  
+                    /* Get the data reportype */
+                    dataRecordType = File_CharToHex(lineString[7]) * 0x10 + 
+                                     File_CharToHex(lineString[8]);
+                  
+                    switch(dataRecordType)
+                    {
+                        case 0x00:
+                        /* Data record */
+                        /* The valid data len is equal to  lineByteNums - memAddressSizeLen - crc(1byte) */
+                        for(i = 0; i< currentLineByteLen; i++)
+                        {
+                            gFile_List[fileObj].dataBuffer[gFile_List[fileObj].dataByteSize] = File_CharToHex(lineString[i*2 + 9]) * 0x10 + 
+                                                                                               File_CharToHex(lineString[i*2 + 10]);
+                            gFile_List[fileObj].dataByteSize++;
+                        }
+                        break;
+                        
+                        case 0x01:
+                        /* file block end */
+                        break;
+                        
+                        case 0x02:
+                        /* Extended segment address record (include 16bit segment base address)*/
+                        currentStartAddress = File_CharToHex(lineString[9])  * 0x10000000 + 
+                                              File_CharToHex(lineString[10]) * 0x1000000 + 
+                                              File_CharToHex(lineString[11]) * 0x100000+ 
+                                              File_CharToHex(lineString[12]) * 0x10000 + 
+                                              offsetAddress;
+                        
+                        gFile_List[fileObj].startAddress = currentStartAddress;
+                        break;
+                        
+                        case 0x03:
+                        /* Start segment address record, include 4byte data */
+                        break;
+                        
+                        case 0x04:
+                        /* Extended linear address record, 2byte are the high-16bit of address */
+                        break;
+                        
+                        case 0x05:
+                        /* Start linear address record */
+                        break;
+                        
+                        default:
+                        break;
+                    }
+                }
+                else
+                {
+                    readErrSt = 1;  
+                }
+            }
+        }
+        else
+        {
+            readErrSt = 1;  
+        }
+    }
+    else
+    {
+        readErrSt = 1;  
+    }
+    
+    fileClose(fileHandle);
+    
+    return readErrSt;
+}
+
+byte File_BinFileRead(enum FileObjectType fileObj, char filePath[])
+{
+    byte readErrSt = 0;
+    dword fileHandle; 
+  
+    fileHandle = openFileRead(filePath, 0);      
+    if(fileHandle != 0)
+    {
+      
+    }
+    else
+    {
+        readErrSt = 1;  
+    }
+    
+    fileClose(fileHandle);
+    
+    return readErrSt;
+}
+
+byte File_Read(enum FileObjectType fileObj, char filePath[])
+{
+    byte readErrSt = 0;
+    enum FileNameType fileType = FILE_TYPE_NONE;
+    
+    fileType = File_GetFileNameType(filePath);
+    
+    switch(fileType)
+    {
+      case FILE_TYPE_SX:
+        readErrSt = File_SxFileRead(fileObj, filePath);
+        break;
+        
+      case FILE_TYPE_HEX:
+        readErrSt = File_HexFileRead(fileObj, filePath);
+        break;
+        
+      case FILE_TYPE_BIN:
+        readErrSt = File_BinFileRead(fileObj, filePath);
+        break;
+        
+      default:
+        readErrSt = 1;
+        break;
+    }
+
+    if(readErrSt == 0)
+    {
+        gFile_List[fileObj].crc = 0;
+
+        gFile_List[fileObj].crc |= gFile_List[fileObj].dataBuffer[gFile_List[fileObj].dataByteSize - 4];
+        gFile_List[fileObj].crc <<= 8;
+
+        gFile_List[fileObj].crc |= gFile_List[fileObj].dataBuffer[gFile_List[fileObj].dataByteSize - 3];
+        gFile_List[fileObj].crc <<= 8;
+
+        gFile_List[fileObj].crc |= gFile_List[fileObj].dataBuffer[gFile_List[fileObj].dataByteSize - 2];
+        gFile_List[fileObj].crc <<= 8;
+
+        gFile_List[fileObj].crc |= gFile_List[fileObj].dataBuffer[gFile_List[fileObj].dataByteSize - 1];
+        if(fileObj == FILE_OBJECT_FLASH_DRIVER)
+        {
+            Display_OutputStringView("当前 Flash driver: ");
+            Display_OutputStringView("当前 start address: ");
+            Display_OutputHexView(gFile_List[fileObj].startAddress);
+            Display_OutputStringView("当前 memory byte size: ");
+            Display_OutputHexView(gFile_List[fileObj].dataByteSize);
+        }
+        else if (fileObj == FILE_OBJECT_APP)
+        {
+            Display_OutputStringView("当前 App: ");
+            Display_OutputStringView("当前 start address: ");
+            Display_OutputHexView(gFile_List[fileObj].startAddress);
+            Display_OutputStringView("当前 memory byte size: ");
+            Display_OutputHexView(gFile_List[fileObj].dataByteSize);
+        }
+        
+        Display_OutputStringView("当前 crc: ");
+        Display_OutputHexView(gFile_List[fileObj].crc);
+        Display_OutputStringView("加载数据ok!");
+    }
+    else
+    {
+        
+    }
+    
+    return readErrSt;
+}

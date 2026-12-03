@@ -1,0 +1,33 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<FileInfo McuType="CVM0146" FileType="ALL" BigEndianMode="true">
+  <File fileUsedAs="FLASH_DRIVER">
+    <MemoryInfo>
+      <memStartAddress>0x1FFFF000</memStartAddress>
+      <memEndAddress>0x1FFFFFFF</memEndAddress>
+      <memTotalByteSize>0x00001000</memTotalByteSize>
+      <memFillPatternValue>0x000000FF</memFillPatternValue>
+    </MemoryInfo>
+    <CrcInfo>
+      <crcType>0x32</crcType>
+      <crcStartAddress>0x1FFFF000</crcStartAddress>
+      <crcEndAddress>0x1FFFFFFB</crcEndAddress>
+      <crcResultRevert>true</crcResultRevert>
+      <crcInsertStartAddress>0x1FFFFFFC</crcInsertStartAddress>
+    </CrcInfo>
+  </File>
+  <File fileUsedAs="APP_CODE_DATA">
+    <MemoryInfo>
+      <memStartAddress>0x00010000</memStartAddress>
+      <memEndAddress>0x000FFFFF</memEndAddress>
+      <memTotalByteSize>0x000F0000</memTotalByteSize>
+      <memFillPatternValue>0x000000FF</memFillPatternValue>
+    </MemoryInfo>
+    <CrcInfo>
+      <crcType>0x32</crcType>
+      <crcStartAddress>0x00010000</crcStartAddress>
+      <crcEndAddress>0x000FFFFB</crcEndAddress>
+      <crcResultRevert>true</crcResultRevert>
+      <crcInsertStartAddress>0x000FFFFC</crcInsertStartAddress>
+    </CrcInfo>
+  </File>
+</FileInfo>

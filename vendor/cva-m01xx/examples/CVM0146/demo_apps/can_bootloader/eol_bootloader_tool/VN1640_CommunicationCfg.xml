@@ -1,0 +1,13 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<commInterface_ConfigInfo DeviceType="VN_1640" ChannelIndex="3">
+  <CommunicationParameters>
+    <canMode>CLASSIC-CAN</canMode>
+    <baudRate>500000</baudRate>
+    <dataRate>0</dataRate>
+    <phyReqMsgID>0x00000732</phyReqMsgID>
+    <funcReqMsgID>0x000007DF</funcReqMsgID>
+    <phyRespMsgID>0x000007B2</phyRespMsgID>
+    <p2Client>4000</p2Client>
+    <p2NrcClient>5000</p2NrcClient>
+  </CommunicationParameters>
+</commInterface_ConfigInfo>

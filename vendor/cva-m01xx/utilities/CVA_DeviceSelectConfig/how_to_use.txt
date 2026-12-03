@@ -1,0 +1,23 @@
+# Keil使用注意事项
+- 支持Keil V5版本；
+- 请务必使用编译器AC6；
+- 不要使用AC5；
+- 安装路径不要有特殊符号，例如空格、%等。
+
+# 按照以下步骤操作
+步骤1 安装package
+	双击安装*.pack。若双击无法安装，请使用Keil的pack管理器安装
+
+步骤2 Jlink调试配置及注意事项
+	2.1 针对keil内部Jlink
+	- 请将keil安装路径下的Segger文件夹下的`JLinkDevices.ref`文件内路径设置为正确的keil的segger文件路径，
+  	例如，将`C:\Keil_v5\ARM\Segger\JLinkDevices.ref`文件内部内容改为`C:\Keil_v5\ARM\Segger\`
+	- 针对keil内部Jlink，请将utilities文件夹中的Segger文件夹拷贝到Keil_v5\ARM目录下（建议直接复制覆盖，相同文件夹下的相同文件会被替换，没有的文件不受影响），这样可以使Jlink能够识别CVA的芯片；
+
+	2.2 针对外部独立安装的Jlink
+	- 请将`utilities\CVA_DeviceSecectConfig\`中的Segger文件夹中的Devices拷贝到jlink安装目录下的SEGGER\JLink目录下
+	- 将`utilities\CVA_DeviceSecectConfig\`中的Segger文件夹中的JLinkDevices.xml内的内容粘贴到jlink安装目录下的SEGGER\JLink目录下的相同文件中，这样可以使Jlink能够识别CVA的芯片；
+
+	2.3 注意事项
+	- 针对上述两种情况下，依然无法识别的问题，可以将`utilities\CVA_DeviceSecectConfig\Segger\Devices\CVA\M01xx`中的文件内容（不需要包含文件夹，只需要内部的两个文件）`*.JlinkScript & *.FLM `拷贝到测试工程下
+	- 针对上述情况均无法识别的情况，请联系相关人员

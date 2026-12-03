@@ -1,0 +1,258 @@
+/*@!Encoding:936*/
+includes
+{
+  #include "Bootloader_Flow.cin"
+}
+
+variables
+{
+    msTimer task1msTimer;
+    timer task1sTimer;
+
+    const long tpResponseTimeOut = 5000; /* 5s */
+
+    const long emergencyBootBtnPressTimeDuration = 3000; /* ms */
+    const byte emergencyBootReqPeriod = 4; /* ms */
+    const long emergencyBootReqRetryCntMax = 1000;
+    
+    struct Bootloader_EmergeActionType
+    {
+        byte  emergeBootReq;
+        byte  emergeBootActive;
+        long  emergeBootBtnPressTimeCnt;
+        long  emergencyBootReqPeriodCnt;
+        long  txRetryCnt;
+    };
+    
+    struct Bootloader_EmergeActionType bootloader_EmergeAction;
+
+}
+
+void File_FlashDriverScan(void)
+{
+    sysvarString *pFilePath;
+    char filePathChar[400];
+    long copyBytes = 0;
+    byte readErrSt = 0;
+
+    pFilePath = sysvar::File_Path::file_flashDriverPath;
+    copyBytes = sysGetVariableString(pFilePath, filePathChar,400);
+    
+    Display_OutputStringView("正在加载flash driver......");
+    
+    readErrSt = File_Read(FILE_OBJECT_FLASH_DRIVER, filePathChar);
+    if(readErrSt == 0)
+    {
+        Display_OutputStringView("加载flash driver成功!");
+    }
+    else
+    {
+        Display_OutputStringView("加载flash driver失败!");
+    }
+    
+    Display_LedUpdate(LED_RGB_YELLOW);
+}
+
+void File_AppDataScan(void)
+  {
+    sysvarString *pFilePath;
+    char filePathChar[400];
+    long copyBytes = 0;
+    byte readErrSt = 0;
+    
+    pFilePath = sysvar::File_Path::file_appCodePath;
+    copyBytes = sysGetVariableString(pFilePath, filePathChar,400);
+    
+    Display_OutputStringView("正在加载App......");
+    
+    readErrSt = File_Read(FILE_OBJECT_APP, filePathChar);
+    if(readErrSt == 0)
+    {
+        Display_OutputStringView("加载App成功!");
+    }
+    else
+    {
+        Display_OutputStringView("加载App失败!");
+    }
+    
+    Display_LedUpdate(LED_RGB_YELLOW);
+}
+  
+on start
+{
+    Display_ClearAll(); 
+    Display_OutputStringView("启动can......");
+    
+    Bootloader_TaskInit();
+}  
+
+on sysvar_update File_Path::file_flashDriverPath
+{
+    File_FlashDriverScan();
+}
+
+on sysvar_update File_Path::file_appCodePath
+{
+    File_AppDataScan();
+}
+
+on sysvar Button_Event::btn_EmergeBoot
+{
+    if(@this == 1)
+    {
+        if(bootloader_EmergeAction.emergeBootReq == 0)
+        {
+            bootloader_EmergeAction.emergeBootReq = 1;
+            bootloader_EmergeAction.emergeBootBtnPressTimeCnt = 0;
+            bootloader_EmergeAction.emergencyBootReqPeriodCnt = 0;
+            bootloader_EmergeAction.txRetryCnt = 0;
+            Display_OutputStringView("Emergency boot request is requesting......");
+            File_FlashDriverScan();
+            File_AppDataScan();
+            setTimer(task1msTimer, 1);
+        }
+    }
+    else
+    {
+        if(bootloader_EmergeAction.emergeBootActive != 0x00)
+        {
+            bootloader_EmergeAction.emergeBootBtnPressTimeCnt = 0;
+            bootloader_EmergeAction.emergencyBootReqPeriodCnt = 0;
+            bootloader_EmergeAction.emergeBootReq = 0;
+        }
+    }
+}
+
+on sysvar Button_Event::btn_StartBootloader
+{
+    if(@this == 1)
+    {
+        if(Bootloader_GetBootReqEvent() == BOOTLOADER_ACTVIE_EVENT_NONE)
+        {
+            Display_ClearAll(); 
+            Bootloader_TaskInit();
+            Bootloader_ComInit();
+            Bootloader_SetBootReqEvent(BOOTLOADER_ACTVIE_EVENT_NORMAL_REQ);
+            File_FlashDriverScan();
+            File_AppDataScan();
+            setTimer(task1msTimer, 1);
+            setTimer(task1sTimer,1);
+        }
+        else
+        {
+            Bootloader_SetBootReqEvent(BOOTLOADER_ACTVIE_EVENT_NONE);
+            Bootloader_SetBootActive(0);
+        }
+    }
+}
+
+on timer task1msTimer
+{
+    if(bootloader_EmergeAction.emergeBootReq == 1)
+    {
+        setTimer(task1msTimer, 1);
+        if(Bootloader_GetBootIsActived() == 0x00)
+        {
+            if(bootloader_EmergeAction.emergeBootActive == 0)
+            {
+                bootloader_EmergeAction.emergeBootBtnPressTimeCnt++;
+                if(bootloader_EmergeAction.emergeBootBtnPressTimeCnt >= emergencyBootBtnPressTimeDuration)
+                {
+                    Display_ClearAll(); 
+                    Bootloader_TaskInit();
+                  
+                    bootloader_EmergeAction.emergeBootBtnPressTimeCnt = 0;
+                    bootloader_EmergeAction.emergencyBootReqPeriodCnt = 0;
+                    bootloader_EmergeAction.emergeBootReq = 0;
+                    bootloader_EmergeAction.emergeBootActive = 1;
+                    bootloader_EmergeAction.txRetryCnt = 0;
+                  
+                    Bootloader_SetBootReqEvent(BOOTLOADER_ACTVIE_EVENT_EMERGENT_REQ);
+                    Display_OutputStringView("Emergency boot request 请求事件有效！");
+                }
+            }
+            else
+            {
+                if(bootloader_EmergeAction.emergencyBootReqPeriodCnt < emergencyBootReqPeriod)
+                {
+                    bootloader_EmergeAction.emergencyBootReqPeriodCnt++;
+                }
+                else
+                {
+                    bootloader_EmergeAction.emergencyBootReqPeriodCnt = 0;
+                    if(bootloader_EmergeAction.txRetryCnt < emergencyBootReqRetryCntMax)
+                    {
+                        bootloader_EmergeAction.txRetryCnt++;
+                        Bootloader_TaskProcess();
+                    }
+                    else
+                    {
+                        Display_OutputStringView("Emergency boot request is failed!!!");
+                    }
+                }
+            }
+        }
+        else
+        {
+            bootloader_EmergeAction.emergeBootBtnPressTimeCnt = 0;
+            bootloader_EmergeAction.emergencyBootReqPeriodCnt = 0;
+            bootloader_EmergeAction.emergeBootReq = 0;
+            bootloader_EmergeAction.emergeBootActive = 0;
+            bootloader_EmergeAction.txRetryCnt = 0;
+        }
+    }
+    else
+    {
+        if(Bootloader_GetBootReqEvent() != BOOTLOADER_ACTVIE_EVENT_NONE)
+        {
+            setTimer(task1msTimer, 1);
+            Bootloader_TaskProcess();
+        }
+    }
+}
+
+on timer task1sTimer
+{
+    if((Bootloader_GetBootIsActived() == 0x01) || 
+       (Bootloader_GetBootReqEvent() != BOOTLOADER_ACTVIE_EVENT_NONE))
+    {
+        Display_UpdateRunTime(1);
+       
+        if(Bootloader_GetBootIsActived() == 0x01)
+        {
+            if(Bootloader_GetBootEnd() != 0)
+            {
+                Display_DebugInfo("green led ....");
+                Display_LedUpdate(LED_RGB_GREEN);
+                Bootloader_SetBootActive(0);
+                Bootloader_SetBootReqEvent(BOOTLOADER_ACTVIE_EVENT_NONE);
+            }
+            else
+            {
+                if(Bootloader_GetPgmObject() == FILE_OBJECT_APP)
+                {
+                    long currentPgmCnt = 0, totalPgmSize = 0;
+                    byte persent = 0;
+                  
+                    currentPgmCnt = Bootloader_GetCurrentPgmByteCnt();
+                    totalPgmSize = Bootloader_GetPgmSize();
+                    if(totalPgmSize > 0)
+                    {
+                        persent = (currentPgmCnt * 100) / totalPgmSize;
+                        Display_UpdateProgress(persent);
+                    }
+                    
+                    setTimer(task1sTimer,1);
+                }
+                else if(Bootloader_GetPgmObject() == FILE_OBJECT_FLASH_DRIVER)
+                {
+                    setTimer(task1sTimer,1);
+                }
+            }
+        }
+        else
+        {
+            setTimer(task1sTimer,1);
+        }
+    }
+}

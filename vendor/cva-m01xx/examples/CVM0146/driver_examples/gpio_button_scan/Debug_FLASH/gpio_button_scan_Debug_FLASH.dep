@@ -1,0 +1,628 @@
+Dependencies for Project 'gpio_button_scan', Target 'Debug_FLASH': (DO NOT MODIFY !)
+CompilerVersion: 6240000::V6.24::ARMCLANG
+F (.\src\main.c)(0x6940C3EE)(-xc -std=c99 --target=arm-arm-none-eabi -mcpu=cortex-m4 -mfpu=fpv4-sp-d16 -mfloat-abi=hard -c-fno-rtti -funsigned-char -fshort-enums -fshort-wchar-gdwarf-4 -O0 -ffunction-sections -Wno-packed -Wno-missing-variable-declarations -Wno-missing-prototypes -Wno-missing-noreturn -Wno-sign-conversion -Wno-nonportable-include-path -Wno-reserved-id-macro -Wno-unused-macros -Wno-documentation-unknown-command -Wno-documentation -Wno-license-management -Wno-parentheses-equality -Wno-reserved-identifier -Wno-covered-switch-default -Wno-unreachable-code-break -I ../../../../platform/devices/CVM014x -I ../../../../platform/devices/CVM014x/reg-D__UVISION_VERSION="543" -DCVM0146 -DMCU_CVM0146FMLQ-o ./debug_flash/main.o -MMD)
+I (..\..\..\..\platform\devices\CVM014x\mcu.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\CVM014x_features.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\drivers\adc\adc_drv.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\drivers\clock\clock_drv.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\drivers\cmp\cmp_drv.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\drivers\cmu\cmu_drv.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\drivers\cpu\cpu_drv.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\drivers\cpu\cva\CVM014x.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\drivers\cpu\cva\..\cmsis\core_cm4.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\aips_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\mscm_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\cmu_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\fccu_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\edma_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\crc_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\mpu_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\erm_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\eim_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\cse_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\ftfc_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\dmamux_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\axbs_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\prng_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\adc_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\pdb_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\ewm_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\spi_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\mft_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\flexcan_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\pwmlite_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\trgmux_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\sim_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\port_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\i2c_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\uart_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\scg_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\pcc_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\i2sm_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\i2ss_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\cmp_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\lptmr_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\lpit_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\rtc_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\wdg_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\pmc_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\rcm_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\acg_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\apc_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\gpio_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\mcm_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\cache_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\drivers\cpu\irq\irq_drv.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\drivers\crc\crc_drv.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\drivers\cse\cse_drv.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\drivers\edma\edma_drv.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\drivers\eim\eim_drv.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\drivers\erm\erm_drv.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\drivers\ewm\ewm_drv.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\drivers\fccu\fccu_drv.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\drivers\flash\flash_drv.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\drivers\flexcan\flexcan_drv.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\drivers\i2c\i2c_drv.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\drivers\i2sm\i2sm_drv.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\drivers\i2ss\i2ss_drv.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\drivers\lpit\lpit_drv.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\drivers\lptmr\lptmr_drv.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\drivers\mft\mft_drv.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\drivers\mpu\mpu_drv.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\drivers\pdb\pdb_drv.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\drivers\pins\pins_drv.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\drivers\power\power_drv.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\drivers\prng\prng_drv.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\drivers\pwmlite\pwmlite_drv.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\drivers\reset\reset_drv.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\drivers\rtc\rtc_drv.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\drivers\spi\spi_drv.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\drivers\trgmux\trgmux_drv.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\drivers\uart\uart_drv.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\drivers\wdg\wdg_drv.h)(0x6940C3DC)
+F (..\..\..\..\platform\devices\CVM014x\drivers\cpu\startup\startup.c)(0x6940C3DC)(-xc -std=c99 --target=arm-arm-none-eabi -mcpu=cortex-m4 -mfpu=fpv4-sp-d16 -mfloat-abi=hard -c-fno-rtti -funsigned-char -fshort-enums -fshort-wchar-gdwarf-4 -O0 -ffunction-sections -Wno-packed -Wno-missing-variable-declarations -Wno-missing-prototypes -Wno-missing-noreturn -Wno-sign-conversion -Wno-nonportable-include-path -Wno-reserved-id-macro -Wno-unused-macros -Wno-documentation-unknown-command -Wno-documentation -Wno-license-management -Wno-parentheses-equality -Wno-reserved-identifier -Wno-covered-switch-default -Wno-unreachable-code-break -I ../../../../platform/devices/CVM014x -I ../../../../platform/devices/CVM014x/reg-D__UVISION_VERSION="543" -DCVM0146 -DMCU_CVM0146FMLQ-o ./debug_flash/startup.o -MMD)
+I (..\..\..\..\platform\devices\CVM014x\drivers\cpu\startup\startup.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\drivers\cpu\startup\..\cva\CVM014x.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\drivers\cpu\startup\..\cva\..\cmsis\core_cm4.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\aips_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\mscm_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\cmu_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\fccu_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\edma_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\crc_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\mpu_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\erm_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\eim_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\cse_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\ftfc_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\dmamux_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\axbs_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\prng_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\adc_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\pdb_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\ewm_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\spi_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\mft_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\flexcan_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\pwmlite_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\trgmux_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\sim_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\port_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\i2c_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\uart_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\scg_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\pcc_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\i2sm_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\i2ss_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\cmp_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\lptmr_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\lpit_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\rtc_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\wdg_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\pmc_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\rcm_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\acg_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\apc_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\gpio_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\mcm_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\cache_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\drivers\cpu\startup\..\..\..\CVM014x_features.h)(0x6940C3DC)
+F (..\..\..\..\platform\devices\CVM014x\drivers\cpu\startup\startup_M014x.S)(0x6940C3DC)(--target=arm-arm-none-eabi -mcpu=cortex-m4 -mfpu=fpv4-sp-d16 -mfloat-abi=hard -masm=auto  -Wa,armasm,--diag_suppress=A1950W -c-gdwarf-4 -MMD-D__UVISION_VERSION=543 -DCVM0146 -DSTART_FROM_FLASH-o ./debug_flash/startup_m014x.o)
+F (..\..\..\..\platform\devices\CVM014x\drivers\cpu\startup\system_M014x.c)(0x6940C3DC)(-xc -std=c99 --target=arm-arm-none-eabi -mcpu=cortex-m4 -mfpu=fpv4-sp-d16 -mfloat-abi=hard -c-fno-rtti -funsigned-char -fshort-enums -fshort-wchar-gdwarf-4 -O0 -ffunction-sections -Wno-packed -Wno-missing-variable-declarations -Wno-missing-prototypes -Wno-missing-noreturn -Wno-sign-conversion -Wno-nonportable-include-path -Wno-reserved-id-macro -Wno-unused-macros -Wno-documentation-unknown-command -Wno-documentation -Wno-license-management -Wno-parentheses-equality -Wno-reserved-identifier -Wno-covered-switch-default -Wno-unreachable-code-break -I ../../../../platform/devices/CVM014x -I ../../../../platform/devices/CVM014x/reg-D__UVISION_VERSION="543" -DCVM0146 -DMCU_CVM0146FMLQ-o ./debug_flash/system_m014x.o -MMD)
+I (..\..\..\..\platform\devices\CVM014x\drivers\cpu\startup\system_M014x.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\drivers\cpu\startup\..\cpu_drv.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\drivers\cpu\startup\..\cva\CVM014x.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\drivers\cpu\startup\..\cva\..\cmsis\core_cm4.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\aips_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\mscm_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\cmu_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\fccu_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\edma_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\crc_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\mpu_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\erm_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\eim_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\cse_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\ftfc_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\dmamux_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\axbs_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\prng_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\adc_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\pdb_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\ewm_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\spi_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\mft_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\flexcan_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\pwmlite_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\trgmux_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\sim_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\port_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\i2c_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\uart_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\scg_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\pcc_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\i2sm_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\i2ss_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\cmp_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\lptmr_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\lpit_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\rtc_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\wdg_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\pmc_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\rcm_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\acg_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\apc_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\gpio_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\mcm_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\cache_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\drivers\cpu\startup\..\irq\irq_drv.h)(0x6940C3DC)
+F (..\..\..\..\platform\devices\CVM014x\drivers\adc\adc_drv.c)(0x6940C3DC)(-xc -std=c99 --target=arm-arm-none-eabi -mcpu=cortex-m4 -mfpu=fpv4-sp-d16 -mfloat-abi=hard -c-fno-rtti -funsigned-char -fshort-enums -fshort-wchar-gdwarf-4 -O0 -ffunction-sections -Wno-packed -Wno-missing-variable-declarations -Wno-missing-prototypes -Wno-missing-noreturn -Wno-sign-conversion -Wno-nonportable-include-path -Wno-reserved-id-macro -Wno-unused-macros -Wno-documentation-unknown-command -Wno-documentation -Wno-license-management -Wno-parentheses-equality -Wno-reserved-identifier -Wno-covered-switch-default -Wno-unreachable-code-break -I ../../../../platform/devices/CVM014x -I ../../../../platform/devices/CVM014x/reg-D__UVISION_VERSION="543" -DCVM0146 -DMCU_CVM0146FMLQ-o ./debug_flash/adc_drv.o -MMD)
+I (..\..\..\..\platform\devices\CVM014x\drivers\adc\adc_drv.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\adc_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\sim_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\drivers\adc\..\cpu\cpu_drv.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\drivers\adc\..\cpu\cva\CVM014x.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\drivers\adc\..\cpu\cva\..\cmsis\core_cm4.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\aips_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\mscm_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\cmu_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\fccu_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\edma_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\crc_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\mpu_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\erm_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\eim_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\cse_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\ftfc_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\dmamux_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\axbs_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\prng_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\pdb_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\ewm_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\spi_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\mft_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\flexcan_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\pwmlite_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\trgmux_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\port_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\i2c_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\uart_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\scg_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\pcc_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\i2sm_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\i2ss_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\cmp_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\lptmr_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\lpit_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\rtc_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\wdg_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\pmc_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\rcm_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\acg_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\apc_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\gpio_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\mcm_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\cache_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\drivers\adc\..\cpu\irq\irq_drv.h)(0x6940C3DC)
+F (..\..\..\..\platform\devices\CVM014x\drivers\clock\clock_drv.c)(0x6940C3DC)(-xc -std=c99 --target=arm-arm-none-eabi -mcpu=cortex-m4 -mfpu=fpv4-sp-d16 -mfloat-abi=hard -c-fno-rtti -funsigned-char -fshort-enums -fshort-wchar-gdwarf-4 -O0 -ffunction-sections -Wno-packed -Wno-missing-variable-declarations -Wno-missing-prototypes -Wno-missing-noreturn -Wno-sign-conversion -Wno-nonportable-include-path -Wno-reserved-id-macro -Wno-unused-macros -Wno-documentation-unknown-command -Wno-documentation -Wno-license-management -Wno-parentheses-equality -Wno-reserved-identifier -Wno-covered-switch-default -Wno-unreachable-code-break -I ../../../../platform/devices/CVM014x -I ../../../../platform/devices/CVM014x/reg-D__UVISION_VERSION="543" -DCVM0146 -DMCU_CVM0146FMLQ-o ./debug_flash/clock_drv.o -MMD)
+I (..\..\..\..\platform\devices\CVM014x\drivers\clock\clock_drv.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\acg_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\apc_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\pcc_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\scg_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\drivers\clock\..\..\CVM014x_features.h)(0x6940C3DC)
+F (..\..\..\..\platform\devices\CVM014x\drivers\cmp\cmp_drv.c)(0x6940C3DC)(-xc -std=c99 --target=arm-arm-none-eabi -mcpu=cortex-m4 -mfpu=fpv4-sp-d16 -mfloat-abi=hard -c-fno-rtti -funsigned-char -fshort-enums -fshort-wchar-gdwarf-4 -O0 -ffunction-sections -Wno-packed -Wno-missing-variable-declarations -Wno-missing-prototypes -Wno-missing-noreturn -Wno-sign-conversion -Wno-nonportable-include-path -Wno-reserved-id-macro -Wno-unused-macros -Wno-documentation-unknown-command -Wno-documentation -Wno-license-management -Wno-parentheses-equality -Wno-reserved-identifier -Wno-covered-switch-default -Wno-unreachable-code-break -I ../../../../platform/devices/CVM014x -I ../../../../platform/devices/CVM014x/reg-D__UVISION_VERSION="543" -DCVM0146 -DMCU_CVM0146FMLQ-o ./debug_flash/cmp_drv.o -MMD)
+I (..\..\..\..\platform\devices\CVM014x\drivers\cmp\cmp_drv.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\cmp_reg.h)(0x6940C3DC)
+F (..\..\..\..\platform\devices\CVM014x\drivers\cmu\cmu_drv.c)(0x6940C3DC)(-xc -std=c99 --target=arm-arm-none-eabi -mcpu=cortex-m4 -mfpu=fpv4-sp-d16 -mfloat-abi=hard -c-fno-rtti -funsigned-char -fshort-enums -fshort-wchar-gdwarf-4 -O0 -ffunction-sections -Wno-packed -Wno-missing-variable-declarations -Wno-missing-prototypes -Wno-missing-noreturn -Wno-sign-conversion -Wno-nonportable-include-path -Wno-reserved-id-macro -Wno-unused-macros -Wno-documentation-unknown-command -Wno-documentation -Wno-license-management -Wno-parentheses-equality -Wno-reserved-identifier -Wno-covered-switch-default -Wno-unreachable-code-break -I ../../../../platform/devices/CVM014x -I ../../../../platform/devices/CVM014x/reg-D__UVISION_VERSION="543" -DCVM0146 -DMCU_CVM0146FMLQ-o ./debug_flash/cmu_drv.o -MMD)
+I (..\..\..\..\platform\devices\CVM014x\drivers\cmu\cmu_drv.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\cmu_reg.h)(0x6940C3DC)
+F (..\..\..\..\platform\devices\CVM014x\drivers\crc\crc_drv.c)(0x6940C3DC)(-xc -std=c99 --target=arm-arm-none-eabi -mcpu=cortex-m4 -mfpu=fpv4-sp-d16 -mfloat-abi=hard -c-fno-rtti -funsigned-char -fshort-enums -fshort-wchar-gdwarf-4 -O0 -ffunction-sections -Wno-packed -Wno-missing-variable-declarations -Wno-missing-prototypes -Wno-missing-noreturn -Wno-sign-conversion -Wno-nonportable-include-path -Wno-reserved-id-macro -Wno-unused-macros -Wno-documentation-unknown-command -Wno-documentation -Wno-license-management -Wno-parentheses-equality -Wno-reserved-identifier -Wno-covered-switch-default -Wno-unreachable-code-break -I ../../../../platform/devices/CVM014x -I ../../../../platform/devices/CVM014x/reg-D__UVISION_VERSION="543" -DCVM0146 -DMCU_CVM0146FMLQ-o ./debug_flash/crc_drv.o -MMD)
+I (..\..\..\..\platform\devices\CVM014x\drivers\crc\crc_drv.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\crc_reg.h)(0x6940C3DC)
+F (..\..\..\..\platform\devices\CVM014x\drivers\cse\cse_drv.c)(0x6940C3DC)(-xc -std=c99 --target=arm-arm-none-eabi -mcpu=cortex-m4 -mfpu=fpv4-sp-d16 -mfloat-abi=hard -c-fno-rtti -funsigned-char -fshort-enums -fshort-wchar-gdwarf-4 -O0 -ffunction-sections -Wno-packed -Wno-missing-variable-declarations -Wno-missing-prototypes -Wno-missing-noreturn -Wno-sign-conversion -Wno-nonportable-include-path -Wno-reserved-id-macro -Wno-unused-macros -Wno-documentation-unknown-command -Wno-documentation -Wno-license-management -Wno-parentheses-equality -Wno-reserved-identifier -Wno-covered-switch-default -Wno-unreachable-code-break -I ../../../../platform/devices/CVM014x -I ../../../../platform/devices/CVM014x/reg-D__UVISION_VERSION="543" -DCVM0146 -DMCU_CVM0146FMLQ-o ./debug_flash/cse_drv.o -MMD)
+I (..\..\..\..\platform\devices\CVM014x\drivers\cse\cse_drv.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\cse_reg.h)(0x6940C3DC)
+F (..\..\..\..\platform\devices\CVM014x\drivers\edma\edma_drv.c)(0x6940C3DC)(-xc -std=c99 --target=arm-arm-none-eabi -mcpu=cortex-m4 -mfpu=fpv4-sp-d16 -mfloat-abi=hard -c-fno-rtti -funsigned-char -fshort-enums -fshort-wchar-gdwarf-4 -O0 -ffunction-sections -Wno-packed -Wno-missing-variable-declarations -Wno-missing-prototypes -Wno-missing-noreturn -Wno-sign-conversion -Wno-nonportable-include-path -Wno-reserved-id-macro -Wno-unused-macros -Wno-documentation-unknown-command -Wno-documentation -Wno-license-management -Wno-parentheses-equality -Wno-reserved-identifier -Wno-covered-switch-default -Wno-unreachable-code-break -I ../../../../platform/devices/CVM014x -I ../../../../platform/devices/CVM014x/reg-D__UVISION_VERSION="543" -DCVM0146 -DMCU_CVM0146FMLQ-o ./debug_flash/edma_drv.o -MMD)
+I (..\..\..\..\platform\devices\CVM014x\reg\dmamux_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\drivers\edma\edma_drv.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\edma_reg.h)(0x6940C3DC)
+F (..\..\..\..\platform\devices\CVM014x\drivers\eim\eim_drv.c)(0x6940C3DC)(-xc -std=c99 --target=arm-arm-none-eabi -mcpu=cortex-m4 -mfpu=fpv4-sp-d16 -mfloat-abi=hard -c-fno-rtti -funsigned-char -fshort-enums -fshort-wchar-gdwarf-4 -O0 -ffunction-sections -Wno-packed -Wno-missing-variable-declarations -Wno-missing-prototypes -Wno-missing-noreturn -Wno-sign-conversion -Wno-nonportable-include-path -Wno-reserved-id-macro -Wno-unused-macros -Wno-documentation-unknown-command -Wno-documentation -Wno-license-management -Wno-parentheses-equality -Wno-reserved-identifier -Wno-covered-switch-default -Wno-unreachable-code-break -I ../../../../platform/devices/CVM014x -I ../../../../platform/devices/CVM014x/reg-D__UVISION_VERSION="543" -DCVM0146 -DMCU_CVM0146FMLQ-o ./debug_flash/eim_drv.o -MMD)
+I (..\..\..\..\platform\devices\CVM014x\drivers\eim\eim_drv.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\eim_reg.h)(0x6940C3DC)
+F (..\..\..\..\platform\devices\CVM014x\drivers\erm\erm_drv.c)(0x6940C3DC)(-xc -std=c99 --target=arm-arm-none-eabi -mcpu=cortex-m4 -mfpu=fpv4-sp-d16 -mfloat-abi=hard -c-fno-rtti -funsigned-char -fshort-enums -fshort-wchar-gdwarf-4 -O0 -ffunction-sections -Wno-packed -Wno-missing-variable-declarations -Wno-missing-prototypes -Wno-missing-noreturn -Wno-sign-conversion -Wno-nonportable-include-path -Wno-reserved-id-macro -Wno-unused-macros -Wno-documentation-unknown-command -Wno-documentation -Wno-license-management -Wno-parentheses-equality -Wno-reserved-identifier -Wno-covered-switch-default -Wno-unreachable-code-break -I ../../../../platform/devices/CVM014x -I ../../../../platform/devices/CVM014x/reg-D__UVISION_VERSION="543" -DCVM0146 -DMCU_CVM0146FMLQ-o ./debug_flash/erm_drv.o -MMD)
+I (..\..\..\..\platform\devices\CVM014x\drivers\erm\erm_drv.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\erm_reg.h)(0x6940C3DC)
+F (..\..\..\..\platform\devices\CVM014x\drivers\ewm\ewm_drv.c)(0x6940C3DC)(-xc -std=c99 --target=arm-arm-none-eabi -mcpu=cortex-m4 -mfpu=fpv4-sp-d16 -mfloat-abi=hard -c-fno-rtti -funsigned-char -fshort-enums -fshort-wchar-gdwarf-4 -O0 -ffunction-sections -Wno-packed -Wno-missing-variable-declarations -Wno-missing-prototypes -Wno-missing-noreturn -Wno-sign-conversion -Wno-nonportable-include-path -Wno-reserved-id-macro -Wno-unused-macros -Wno-documentation-unknown-command -Wno-documentation -Wno-license-management -Wno-parentheses-equality -Wno-reserved-identifier -Wno-covered-switch-default -Wno-unreachable-code-break -I ../../../../platform/devices/CVM014x -I ../../../../platform/devices/CVM014x/reg-D__UVISION_VERSION="543" -DCVM0146 -DMCU_CVM0146FMLQ-o ./debug_flash/ewm_drv.o -MMD)
+I (..\..\..\..\platform\devices\CVM014x\drivers\ewm\ewm_drv.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\ewm_reg.h)(0x6940C3DC)
+F (..\..\..\..\platform\devices\CVM014x\drivers\fccu\fccu_drv.c)(0x6940C3DC)(-xc -std=c99 --target=arm-arm-none-eabi -mcpu=cortex-m4 -mfpu=fpv4-sp-d16 -mfloat-abi=hard -c-fno-rtti -funsigned-char -fshort-enums -fshort-wchar-gdwarf-4 -O0 -ffunction-sections -Wno-packed -Wno-missing-variable-declarations -Wno-missing-prototypes -Wno-missing-noreturn -Wno-sign-conversion -Wno-nonportable-include-path -Wno-reserved-id-macro -Wno-unused-macros -Wno-documentation-unknown-command -Wno-documentation -Wno-license-management -Wno-parentheses-equality -Wno-reserved-identifier -Wno-covered-switch-default -Wno-unreachable-code-break -I ../../../../platform/devices/CVM014x -I ../../../../platform/devices/CVM014x/reg-D__UVISION_VERSION="543" -DCVM0146 -DMCU_CVM0146FMLQ-o ./debug_flash/fccu_drv.o -MMD)
+I (..\..\..\..\platform\devices\CVM014x\drivers\fccu\..\cpu\cpu_drv.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\drivers\fccu\..\cpu\cva\CVM014x.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\drivers\fccu\..\cpu\cva\..\cmsis\core_cm4.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\aips_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\mscm_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\cmu_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\fccu_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\edma_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\crc_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\mpu_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\erm_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\eim_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\cse_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\ftfc_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\dmamux_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\axbs_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\prng_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\adc_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\pdb_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\ewm_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\spi_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\mft_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\flexcan_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\pwmlite_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\trgmux_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\sim_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\port_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\i2c_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\uart_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\scg_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\pcc_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\i2sm_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\i2ss_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\cmp_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\lptmr_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\lpit_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\rtc_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\wdg_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\pmc_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\rcm_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\acg_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\apc_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\gpio_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\mcm_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\cache_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\drivers\fccu\..\cpu\irq\irq_drv.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\drivers\fccu\fccu_drv.h)(0x6940C3DC)
+F (..\..\..\..\platform\devices\CVM014x\drivers\flash\flash_drv.c)(0x6940C3DC)(-xc -std=c99 --target=arm-arm-none-eabi -mcpu=cortex-m4 -mfpu=fpv4-sp-d16 -mfloat-abi=hard -c-fno-rtti -funsigned-char -fshort-enums -fshort-wchar-gdwarf-4 -O0 -ffunction-sections -Wno-packed -Wno-missing-variable-declarations -Wno-missing-prototypes -Wno-missing-noreturn -Wno-sign-conversion -Wno-nonportable-include-path -Wno-reserved-id-macro -Wno-unused-macros -Wno-documentation-unknown-command -Wno-documentation -Wno-license-management -Wno-parentheses-equality -Wno-reserved-identifier -Wno-covered-switch-default -Wno-unreachable-code-break -I ../../../../platform/devices/CVM014x -I ../../../../platform/devices/CVM014x/reg-D__UVISION_VERSION="543" -DCVM0146 -DMCU_CVM0146FMLQ-o ./debug_flash/flash_drv.o -MMD)
+I (..\..\..\..\platform\devices\CVM014x\drivers\flash\flash_drv.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\ftfc_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\..\CVM014x_features.h)(0x6940C3DC)
+F (..\..\..\..\platform\devices\CVM014x\drivers\flexcan\flexcan_drv.c)(0x6940C3DC)(-xc -std=c99 --target=arm-arm-none-eabi -mcpu=cortex-m4 -mfpu=fpv4-sp-d16 -mfloat-abi=hard -c-fno-rtti -funsigned-char -fshort-enums -fshort-wchar-gdwarf-4 -O0 -ffunction-sections -Wno-packed -Wno-missing-variable-declarations -Wno-missing-prototypes -Wno-missing-noreturn -Wno-sign-conversion -Wno-nonportable-include-path -Wno-reserved-id-macro -Wno-unused-macros -Wno-documentation-unknown-command -Wno-documentation -Wno-license-management -Wno-parentheses-equality -Wno-reserved-identifier -Wno-covered-switch-default -Wno-unreachable-code-break -I ../../../../platform/devices/CVM014x -I ../../../../platform/devices/CVM014x/reg-D__UVISION_VERSION="543" -DCVM0146 -DMCU_CVM0146FMLQ-o ./debug_flash/flexcan_drv.o -MMD)
+I (..\..\..\..\platform\devices\CVM014x\drivers\flexcan\flexcan_drv.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\flexcan_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\pcc_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\scg_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\sim_reg.h)(0x6940C3DC)
+F (..\..\..\..\platform\devices\CVM014x\drivers\i2c\i2c_drv.c)(0x6940C3DC)(-xc -std=c99 --target=arm-arm-none-eabi -mcpu=cortex-m4 -mfpu=fpv4-sp-d16 -mfloat-abi=hard -c-fno-rtti -funsigned-char -fshort-enums -fshort-wchar-gdwarf-4 -O0 -ffunction-sections -Wno-packed -Wno-missing-variable-declarations -Wno-missing-prototypes -Wno-missing-noreturn -Wno-sign-conversion -Wno-nonportable-include-path -Wno-reserved-id-macro -Wno-unused-macros -Wno-documentation-unknown-command -Wno-documentation -Wno-license-management -Wno-parentheses-equality -Wno-reserved-identifier -Wno-covered-switch-default -Wno-unreachable-code-break -I ../../../../platform/devices/CVM014x -I ../../../../platform/devices/CVM014x/reg-D__UVISION_VERSION="543" -DCVM0146 -DMCU_CVM0146FMLQ-o ./debug_flash/i2c_drv.o -MMD)
+I (..\..\..\..\platform\devices\CVM014x\drivers\i2c\i2c_drv.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\i2c_reg.h)(0x6940C3DC)
+F (..\..\..\..\platform\devices\CVM014x\drivers\i2sm\i2sm_drv.c)(0x6940C3DC)(-xc -std=c99 --target=arm-arm-none-eabi -mcpu=cortex-m4 -mfpu=fpv4-sp-d16 -mfloat-abi=hard -c-fno-rtti -funsigned-char -fshort-enums -fshort-wchar-gdwarf-4 -O0 -ffunction-sections -Wno-packed -Wno-missing-variable-declarations -Wno-missing-prototypes -Wno-missing-noreturn -Wno-sign-conversion -Wno-nonportable-include-path -Wno-reserved-id-macro -Wno-unused-macros -Wno-documentation-unknown-command -Wno-documentation -Wno-license-management -Wno-parentheses-equality -Wno-reserved-identifier -Wno-covered-switch-default -Wno-unreachable-code-break -I ../../../../platform/devices/CVM014x -I ../../../../platform/devices/CVM014x/reg-D__UVISION_VERSION="543" -DCVM0146 -DMCU_CVM0146FMLQ-o ./debug_flash/i2sm_drv.o -MMD)
+I (..\..\..\..\platform\devices\CVM014x\reg\sim_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\drivers\i2sm\i2sm_drv.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\i2sm_reg.h)(0x6940C3DC)
+F (..\..\..\..\platform\devices\CVM014x\drivers\i2ss\i2ss_drv.c)(0x6940C3DC)(-xc -std=c99 --target=arm-arm-none-eabi -mcpu=cortex-m4 -mfpu=fpv4-sp-d16 -mfloat-abi=hard -c-fno-rtti -funsigned-char -fshort-enums -fshort-wchar-gdwarf-4 -O0 -ffunction-sections -Wno-packed -Wno-missing-variable-declarations -Wno-missing-prototypes -Wno-missing-noreturn -Wno-sign-conversion -Wno-nonportable-include-path -Wno-reserved-id-macro -Wno-unused-macros -Wno-documentation-unknown-command -Wno-documentation -Wno-license-management -Wno-parentheses-equality -Wno-reserved-identifier -Wno-covered-switch-default -Wno-unreachable-code-break -I ../../../../platform/devices/CVM014x -I ../../../../platform/devices/CVM014x/reg-D__UVISION_VERSION="543" -DCVM0146 -DMCU_CVM0146FMLQ-o ./debug_flash/i2ss_drv.o -MMD)
+I (..\..\..\..\platform\devices\CVM014x\reg\sim_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\drivers\i2ss\i2ss_drv.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\i2ss_reg.h)(0x6940C3DC)
+F (..\..\..\..\platform\devices\CVM014x\drivers\lpit\lpit_drv.c)(0x6940C3DC)(-xc -std=c99 --target=arm-arm-none-eabi -mcpu=cortex-m4 -mfpu=fpv4-sp-d16 -mfloat-abi=hard -c-fno-rtti -funsigned-char -fshort-enums -fshort-wchar-gdwarf-4 -O0 -ffunction-sections -Wno-packed -Wno-missing-variable-declarations -Wno-missing-prototypes -Wno-missing-noreturn -Wno-sign-conversion -Wno-nonportable-include-path -Wno-reserved-id-macro -Wno-unused-macros -Wno-documentation-unknown-command -Wno-documentation -Wno-license-management -Wno-parentheses-equality -Wno-reserved-identifier -Wno-covered-switch-default -Wno-unreachable-code-break -I ../../../../platform/devices/CVM014x -I ../../../../platform/devices/CVM014x/reg-D__UVISION_VERSION="543" -DCVM0146 -DMCU_CVM0146FMLQ-o ./debug_flash/lpit_drv.o -MMD)
+I (..\..\..\..\platform\devices\CVM014x\drivers\lpit\lpit_drv.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\lpit_reg.h)(0x6940C3DC)
+F (..\..\..\..\platform\devices\CVM014x\drivers\lptmr\lptmr_drv.c)(0x6940C3DC)(-xc -std=c99 --target=arm-arm-none-eabi -mcpu=cortex-m4 -mfpu=fpv4-sp-d16 -mfloat-abi=hard -c-fno-rtti -funsigned-char -fshort-enums -fshort-wchar-gdwarf-4 -O0 -ffunction-sections -Wno-packed -Wno-missing-variable-declarations -Wno-missing-prototypes -Wno-missing-noreturn -Wno-sign-conversion -Wno-nonportable-include-path -Wno-reserved-id-macro -Wno-unused-macros -Wno-documentation-unknown-command -Wno-documentation -Wno-license-management -Wno-parentheses-equality -Wno-reserved-identifier -Wno-covered-switch-default -Wno-unreachable-code-break -I ../../../../platform/devices/CVM014x -I ../../../../platform/devices/CVM014x/reg-D__UVISION_VERSION="543" -DCVM0146 -DMCU_CVM0146FMLQ-o ./debug_flash/lptmr_drv.o -MMD)
+I (..\..\..\..\platform\devices\CVM014x\drivers\lptmr\lptmr_drv.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\lptmr_reg.h)(0x6940C3DC)
+F (..\..\..\..\platform\devices\CVM014x\drivers\mft\mft_drv.c)(0x6940C3DC)(-xc -std=c99 --target=arm-arm-none-eabi -mcpu=cortex-m4 -mfpu=fpv4-sp-d16 -mfloat-abi=hard -c-fno-rtti -funsigned-char -fshort-enums -fshort-wchar-gdwarf-4 -O0 -ffunction-sections -Wno-packed -Wno-missing-variable-declarations -Wno-missing-prototypes -Wno-missing-noreturn -Wno-sign-conversion -Wno-nonportable-include-path -Wno-reserved-id-macro -Wno-unused-macros -Wno-documentation-unknown-command -Wno-documentation -Wno-license-management -Wno-parentheses-equality -Wno-reserved-identifier -Wno-covered-switch-default -Wno-unreachable-code-break -I ../../../../platform/devices/CVM014x -I ../../../../platform/devices/CVM014x/reg-D__UVISION_VERSION="543" -DCVM0146 -DMCU_CVM0146FMLQ-o ./debug_flash/mft_drv.o -MMD)
+I (..\..\..\..\platform\devices\CVM014x\drivers\mft\mft_drv.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\mft_reg.h)(0x6940C3DC)
+F (..\..\..\..\platform\devices\CVM014x\drivers\mft\mft_cap\mft_cap_ch.c)(0x6940C3DC)(-xc -std=c99 --target=arm-arm-none-eabi -mcpu=cortex-m4 -mfpu=fpv4-sp-d16 -mfloat-abi=hard -c-fno-rtti -funsigned-char -fshort-enums -fshort-wchar-gdwarf-4 -O0 -ffunction-sections -Wno-packed -Wno-missing-variable-declarations -Wno-missing-prototypes -Wno-missing-noreturn -Wno-sign-conversion -Wno-nonportable-include-path -Wno-reserved-id-macro -Wno-unused-macros -Wno-documentation-unknown-command -Wno-documentation -Wno-license-management -Wno-parentheses-equality -Wno-reserved-identifier -Wno-covered-switch-default -Wno-unreachable-code-break -I ../../../../platform/devices/CVM014x -I ../../../../platform/devices/CVM014x/reg-D__UVISION_VERSION="543" -DCVM0146 -DMCU_CVM0146FMLQ-o ./debug_flash/mft_cap_ch.o -MMD)
+I (..\..\..\..\platform\devices\CVM014x\drivers\mft\mft_cap\mft_cap_ch.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\drivers\mft\mft_cap\mft_cap_drv.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\drivers\mft\mft_cap\..\mft_drv.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\mft_reg.h)(0x6940C3DC)
+F (..\..\..\..\platform\devices\CVM014x\drivers\mft\mft_cap\mft_cap_drv.c)(0x6940C3DC)(-xc -std=c99 --target=arm-arm-none-eabi -mcpu=cortex-m4 -mfpu=fpv4-sp-d16 -mfloat-abi=hard -c-fno-rtti -funsigned-char -fshort-enums -fshort-wchar-gdwarf-4 -O0 -ffunction-sections -Wno-packed -Wno-missing-variable-declarations -Wno-missing-prototypes -Wno-missing-noreturn -Wno-sign-conversion -Wno-nonportable-include-path -Wno-reserved-id-macro -Wno-unused-macros -Wno-documentation-unknown-command -Wno-documentation -Wno-license-management -Wno-parentheses-equality -Wno-reserved-identifier -Wno-covered-switch-default -Wno-unreachable-code-break -I ../../../../platform/devices/CVM014x -I ../../../../platform/devices/CVM014x/reg-D__UVISION_VERSION="543" -DCVM0146 -DMCU_CVM0146FMLQ-o ./debug_flash/mft_cap_drv.o -MMD)
+I (..\..\..\..\platform\devices\CVM014x\drivers\mft\mft_cap\mft_cap_drv.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\drivers\mft\mft_cap\..\mft_drv.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\mft_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\drivers\mft\mft_cap\mft_cap_ch.h)(0x6940C3DC)
+F (..\..\..\..\platform\devices\CVM014x\drivers\mft\mft_oc\mft_oc_ch.c)(0x6940C3DC)(-xc -std=c99 --target=arm-arm-none-eabi -mcpu=cortex-m4 -mfpu=fpv4-sp-d16 -mfloat-abi=hard -c-fno-rtti -funsigned-char -fshort-enums -fshort-wchar-gdwarf-4 -O0 -ffunction-sections -Wno-packed -Wno-missing-variable-declarations -Wno-missing-prototypes -Wno-missing-noreturn -Wno-sign-conversion -Wno-nonportable-include-path -Wno-reserved-id-macro -Wno-unused-macros -Wno-documentation-unknown-command -Wno-documentation -Wno-license-management -Wno-parentheses-equality -Wno-reserved-identifier -Wno-covered-switch-default -Wno-unreachable-code-break -I ../../../../platform/devices/CVM014x -I ../../../../platform/devices/CVM014x/reg-D__UVISION_VERSION="543" -DCVM0146 -DMCU_CVM0146FMLQ-o ./debug_flash/mft_oc_ch.o -MMD)
+I (..\..\..\..\platform\devices\CVM014x\drivers\mft\mft_oc\mft_oc_ch.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\drivers\mft\mft_oc\mft_oc_drv.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\drivers\mft\mft_oc\..\mft_drv.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\mft_reg.h)(0x6940C3DC)
+F (..\..\..\..\platform\devices\CVM014x\drivers\mft\mft_oc\mft_oc_drv.c)(0x6940C3DC)(-xc -std=c99 --target=arm-arm-none-eabi -mcpu=cortex-m4 -mfpu=fpv4-sp-d16 -mfloat-abi=hard -c-fno-rtti -funsigned-char -fshort-enums -fshort-wchar-gdwarf-4 -O0 -ffunction-sections -Wno-packed -Wno-missing-variable-declarations -Wno-missing-prototypes -Wno-missing-noreturn -Wno-sign-conversion -Wno-nonportable-include-path -Wno-reserved-id-macro -Wno-unused-macros -Wno-documentation-unknown-command -Wno-documentation -Wno-license-management -Wno-parentheses-equality -Wno-reserved-identifier -Wno-covered-switch-default -Wno-unreachable-code-break -I ../../../../platform/devices/CVM014x -I ../../../../platform/devices/CVM014x/reg-D__UVISION_VERSION="543" -DCVM0146 -DMCU_CVM0146FMLQ-o ./debug_flash/mft_oc_drv.o -MMD)
+I (..\..\..\..\platform\devices\CVM014x\drivers\mft\mft_oc\mft_oc_drv.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\drivers\mft\mft_oc\..\mft_drv.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\mft_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\drivers\mft\mft_oc\mft_oc_ch.h)(0x6940C3DC)
+F (..\..\..\..\platform\devices\CVM014x\drivers\mft\mft_pwm\mft_pwm_ch.c)(0x6940C3DC)(-xc -std=c99 --target=arm-arm-none-eabi -mcpu=cortex-m4 -mfpu=fpv4-sp-d16 -mfloat-abi=hard -c-fno-rtti -funsigned-char -fshort-enums -fshort-wchar-gdwarf-4 -O0 -ffunction-sections -Wno-packed -Wno-missing-variable-declarations -Wno-missing-prototypes -Wno-missing-noreturn -Wno-sign-conversion -Wno-nonportable-include-path -Wno-reserved-id-macro -Wno-unused-macros -Wno-documentation-unknown-command -Wno-documentation -Wno-license-management -Wno-parentheses-equality -Wno-reserved-identifier -Wno-covered-switch-default -Wno-unreachable-code-break -I ../../../../platform/devices/CVM014x -I ../../../../platform/devices/CVM014x/reg-D__UVISION_VERSION="543" -DCVM0146 -DMCU_CVM0146FMLQ-o ./debug_flash/mft_pwm_ch.o -MMD)
+I (..\..\..\..\platform\devices\CVM014x\drivers\mft\mft_pwm\mft_pwm_ch.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\drivers\mft\mft_pwm\mft_pwm_drv.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\drivers\mft\mft_pwm\..\mft_drv.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\mft_reg.h)(0x6940C3DC)
+F (..\..\..\..\platform\devices\CVM014x\drivers\mft\mft_pwm\mft_pwm_drv.c)(0x6940C3DC)(-xc -std=c99 --target=arm-arm-none-eabi -mcpu=cortex-m4 -mfpu=fpv4-sp-d16 -mfloat-abi=hard -c-fno-rtti -funsigned-char -fshort-enums -fshort-wchar-gdwarf-4 -O0 -ffunction-sections -Wno-packed -Wno-missing-variable-declarations -Wno-missing-prototypes -Wno-missing-noreturn -Wno-sign-conversion -Wno-nonportable-include-path -Wno-reserved-id-macro -Wno-unused-macros -Wno-documentation-unknown-command -Wno-documentation -Wno-license-management -Wno-parentheses-equality -Wno-reserved-identifier -Wno-covered-switch-default -Wno-unreachable-code-break -I ../../../../platform/devices/CVM014x -I ../../../../platform/devices/CVM014x/reg-D__UVISION_VERSION="543" -DCVM0146 -DMCU_CVM0146FMLQ-o ./debug_flash/mft_pwm_drv.o -MMD)
+I (..\..\..\..\platform\devices\CVM014x\drivers\mft\mft_pwm\mft_pwm_drv.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\drivers\mft\mft_pwm\..\mft_drv.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\mft_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\drivers\mft\mft_pwm\mft_pwm_ch.h)(0x6940C3DC)
+F (..\..\..\..\platform\devices\CVM014x\drivers\mft\mft_qd\mft_qd_drv.c)(0x6940C3DC)(-xc -std=c99 --target=arm-arm-none-eabi -mcpu=cortex-m4 -mfpu=fpv4-sp-d16 -mfloat-abi=hard -c-fno-rtti -funsigned-char -fshort-enums -fshort-wchar-gdwarf-4 -O0 -ffunction-sections -Wno-packed -Wno-missing-variable-declarations -Wno-missing-prototypes -Wno-missing-noreturn -Wno-sign-conversion -Wno-nonportable-include-path -Wno-reserved-id-macro -Wno-unused-macros -Wno-documentation-unknown-command -Wno-documentation -Wno-license-management -Wno-parentheses-equality -Wno-reserved-identifier -Wno-covered-switch-default -Wno-unreachable-code-break -I ../../../../platform/devices/CVM014x -I ../../../../platform/devices/CVM014x/reg-D__UVISION_VERSION="543" -DCVM0146 -DMCU_CVM0146FMLQ-o ./debug_flash/mft_qd_drv.o -MMD)
+I (..\..\..\..\platform\devices\CVM014x\drivers\mft\mft_qd\mft_qd_drv.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\drivers\mft\mft_qd\..\mft_drv.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\mft_reg.h)(0x6940C3DC)
+F (..\..\..\..\platform\devices\CVM014x\drivers\mpu\mpu_drv.c)(0x6940C3DC)(-xc -std=c99 --target=arm-arm-none-eabi -mcpu=cortex-m4 -mfpu=fpv4-sp-d16 -mfloat-abi=hard -c-fno-rtti -funsigned-char -fshort-enums -fshort-wchar-gdwarf-4 -O0 -ffunction-sections -Wno-packed -Wno-missing-variable-declarations -Wno-missing-prototypes -Wno-missing-noreturn -Wno-sign-conversion -Wno-nonportable-include-path -Wno-reserved-id-macro -Wno-unused-macros -Wno-documentation-unknown-command -Wno-documentation -Wno-license-management -Wno-parentheses-equality -Wno-reserved-identifier -Wno-covered-switch-default -Wno-unreachable-code-break -I ../../../../platform/devices/CVM014x -I ../../../../platform/devices/CVM014x/reg-D__UVISION_VERSION="543" -DCVM0146 -DMCU_CVM0146FMLQ-o ./debug_flash/mpu_drv.o -MMD)
+I (..\..\..\..\platform\devices\CVM014x\drivers\mpu\mpu_drv.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\mpu_reg.h)(0x6940C3DC)
+F (..\..\..\..\platform\devices\CVM014x\drivers\pdb\pdb_drv.c)(0x6940C3DC)(-xc -std=c99 --target=arm-arm-none-eabi -mcpu=cortex-m4 -mfpu=fpv4-sp-d16 -mfloat-abi=hard -c-fno-rtti -funsigned-char -fshort-enums -fshort-wchar-gdwarf-4 -O0 -ffunction-sections -Wno-packed -Wno-missing-variable-declarations -Wno-missing-prototypes -Wno-missing-noreturn -Wno-sign-conversion -Wno-nonportable-include-path -Wno-reserved-id-macro -Wno-unused-macros -Wno-documentation-unknown-command -Wno-documentation -Wno-license-management -Wno-parentheses-equality -Wno-reserved-identifier -Wno-covered-switch-default -Wno-unreachable-code-break -I ../../../../platform/devices/CVM014x -I ../../../../platform/devices/CVM014x/reg-D__UVISION_VERSION="543" -DCVM0146 -DMCU_CVM0146FMLQ-o ./debug_flash/pdb_drv.o -MMD)
+I (..\..\..\..\platform\devices\CVM014x\drivers\pdb\pdb_drv.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\pdb_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\sim_reg.h)(0x6940C3DC)
+F (..\..\..\..\platform\devices\CVM014x\drivers\pins\pins_drv.c)(0x6940C3DC)(-xc -std=c99 --target=arm-arm-none-eabi -mcpu=cortex-m4 -mfpu=fpv4-sp-d16 -mfloat-abi=hard -c-fno-rtti -funsigned-char -fshort-enums -fshort-wchar-gdwarf-4 -O0 -ffunction-sections -Wno-packed -Wno-missing-variable-declarations -Wno-missing-prototypes -Wno-missing-noreturn -Wno-sign-conversion -Wno-nonportable-include-path -Wno-reserved-id-macro -Wno-unused-macros -Wno-documentation-unknown-command -Wno-documentation -Wno-license-management -Wno-parentheses-equality -Wno-reserved-identifier -Wno-covered-switch-default -Wno-unreachable-code-break -I ../../../../platform/devices/CVM014x -I ../../../../platform/devices/CVM014x/reg-D__UVISION_VERSION="543" -DCVM0146 -DMCU_CVM0146FMLQ-o ./debug_flash/pins_drv.o -MMD)
+I (..\..\..\..\platform\devices\CVM014x\drivers\pins\pins_drv.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\port_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\gpio_reg.h)(0x6940C3DC)
+F (..\..\..\..\platform\devices\CVM014x\drivers\power\power_drv.c)(0x6940C3DC)(-xc -std=c99 --target=arm-arm-none-eabi -mcpu=cortex-m4 -mfpu=fpv4-sp-d16 -mfloat-abi=hard -c-fno-rtti -funsigned-char -fshort-enums -fshort-wchar-gdwarf-4 -O0 -ffunction-sections -Wno-packed -Wno-missing-variable-declarations -Wno-missing-prototypes -Wno-missing-noreturn -Wno-sign-conversion -Wno-nonportable-include-path -Wno-reserved-id-macro -Wno-unused-macros -Wno-documentation-unknown-command -Wno-documentation -Wno-license-management -Wno-parentheses-equality -Wno-reserved-identifier -Wno-covered-switch-default -Wno-unreachable-code-break -I ../../../../platform/devices/CVM014x -I ../../../../platform/devices/CVM014x/reg-D__UVISION_VERSION="543" -DCVM0146 -DMCU_CVM0146FMLQ-o ./debug_flash/power_drv.o -MMD)
+I (..\..\..\..\platform\devices\CVM014x\drivers\power\..\cpu\cpu_drv.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\drivers\power\..\cpu\cva\CVM014x.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\drivers\power\..\cpu\cva\..\cmsis\core_cm4.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\aips_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\mscm_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\cmu_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\fccu_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\edma_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\crc_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\mpu_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\erm_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\eim_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\cse_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\ftfc_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\dmamux_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\axbs_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\prng_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\adc_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\pdb_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\ewm_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\spi_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\mft_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\flexcan_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\pwmlite_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\trgmux_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\sim_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\port_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\i2c_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\uart_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\scg_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\pcc_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\i2sm_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\i2ss_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\cmp_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\lptmr_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\lpit_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\rtc_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\wdg_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\pmc_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\rcm_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\acg_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\apc_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\gpio_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\mcm_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\cache_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\drivers\power\..\cpu\irq\irq_drv.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\drivers\power\power_drv.h)(0x6940C3DC)
+F (..\..\..\..\platform\devices\CVM014x\drivers\prng\prng_drv.c)(0x6940C3DC)(-xc -std=c99 --target=arm-arm-none-eabi -mcpu=cortex-m4 -mfpu=fpv4-sp-d16 -mfloat-abi=hard -c-fno-rtti -funsigned-char -fshort-enums -fshort-wchar-gdwarf-4 -O0 -ffunction-sections -Wno-packed -Wno-missing-variable-declarations -Wno-missing-prototypes -Wno-missing-noreturn -Wno-sign-conversion -Wno-nonportable-include-path -Wno-reserved-id-macro -Wno-unused-macros -Wno-documentation-unknown-command -Wno-documentation -Wno-license-management -Wno-parentheses-equality -Wno-reserved-identifier -Wno-covered-switch-default -Wno-unreachable-code-break -I ../../../../platform/devices/CVM014x -I ../../../../platform/devices/CVM014x/reg-D__UVISION_VERSION="543" -DCVM0146 -DMCU_CVM0146FMLQ-o ./debug_flash/prng_drv.o -MMD)
+I (..\..\..\..\platform\devices\CVM014x\drivers\prng\prng_drv.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\prng_reg.h)(0x6940C3DC)
+F (..\..\..\..\platform\devices\CVM014x\drivers\pwmlite\pwmlite_drv.c)(0x6940C3DC)(-xc -std=c99 --target=arm-arm-none-eabi -mcpu=cortex-m4 -mfpu=fpv4-sp-d16 -mfloat-abi=hard -c-fno-rtti -funsigned-char -fshort-enums -fshort-wchar-gdwarf-4 -O0 -ffunction-sections -Wno-packed -Wno-missing-variable-declarations -Wno-missing-prototypes -Wno-missing-noreturn -Wno-sign-conversion -Wno-nonportable-include-path -Wno-reserved-id-macro -Wno-unused-macros -Wno-documentation-unknown-command -Wno-documentation -Wno-license-management -Wno-parentheses-equality -Wno-reserved-identifier -Wno-covered-switch-default -Wno-unreachable-code-break -I ../../../../platform/devices/CVM014x -I ../../../../platform/devices/CVM014x/reg-D__UVISION_VERSION="543" -DCVM0146 -DMCU_CVM0146FMLQ-o ./debug_flash/pwmlite_drv.o -MMD)
+I (..\..\..\..\platform\devices\CVM014x\drivers\pwmlite\pwmlite_drv.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\pwmlite_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\sim_reg.h)(0x6940C3DC)
+F (..\..\..\..\platform\devices\CVM014x\drivers\reset\reset_drv.c)(0x6940C3DC)(-xc -std=c99 --target=arm-arm-none-eabi -mcpu=cortex-m4 -mfpu=fpv4-sp-d16 -mfloat-abi=hard -c-fno-rtti -funsigned-char -fshort-enums -fshort-wchar-gdwarf-4 -O0 -ffunction-sections -Wno-packed -Wno-missing-variable-declarations -Wno-missing-prototypes -Wno-missing-noreturn -Wno-sign-conversion -Wno-nonportable-include-path -Wno-reserved-id-macro -Wno-unused-macros -Wno-documentation-unknown-command -Wno-documentation -Wno-license-management -Wno-parentheses-equality -Wno-reserved-identifier -Wno-covered-switch-default -Wno-unreachable-code-break -I ../../../../platform/devices/CVM014x -I ../../../../platform/devices/CVM014x/reg-D__UVISION_VERSION="543" -DCVM0146 -DMCU_CVM0146FMLQ-o ./debug_flash/reset_drv.o -MMD)
+I (..\..\..\..\platform\devices\CVM014x\drivers\reset\reset_drv.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\rcm_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\apc_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\pcc_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\drivers\reset\..\cpu\cpu_drv.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\drivers\reset\..\cpu\cva\CVM014x.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\drivers\reset\..\cpu\cva\..\cmsis\core_cm4.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\aips_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\mscm_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\cmu_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\fccu_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\edma_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\crc_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\mpu_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\erm_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\eim_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\cse_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\ftfc_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\dmamux_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\axbs_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\prng_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\adc_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\pdb_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\ewm_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\spi_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\mft_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\flexcan_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\pwmlite_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\trgmux_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\sim_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\port_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\i2c_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\uart_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\scg_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\i2sm_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\i2ss_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\cmp_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\lptmr_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\lpit_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\rtc_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\wdg_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\pmc_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\acg_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\gpio_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\mcm_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\cache_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\drivers\reset\..\cpu\irq\irq_drv.h)(0x6940C3DC)
+F (..\..\..\..\platform\devices\CVM014x\drivers\rtc\rtc_drv.c)(0x6940C3DC)(-xc -std=c99 --target=arm-arm-none-eabi -mcpu=cortex-m4 -mfpu=fpv4-sp-d16 -mfloat-abi=hard -c-fno-rtti -funsigned-char -fshort-enums -fshort-wchar-gdwarf-4 -O0 -ffunction-sections -Wno-packed -Wno-missing-variable-declarations -Wno-missing-prototypes -Wno-missing-noreturn -Wno-sign-conversion -Wno-nonportable-include-path -Wno-reserved-id-macro -Wno-unused-macros -Wno-documentation-unknown-command -Wno-documentation -Wno-license-management -Wno-parentheses-equality -Wno-reserved-identifier -Wno-covered-switch-default -Wno-unreachable-code-break -I ../../../../platform/devices/CVM014x -I ../../../../platform/devices/CVM014x/reg-D__UVISION_VERSION="543" -DCVM0146 -DMCU_CVM0146FMLQ-o ./debug_flash/rtc_drv.o -MMD)
+I (..\..\..\..\platform\devices\CVM014x\drivers\rtc\rtc_drv.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\rtc_reg.h)(0x6940C3DC)
+F (..\..\..\..\platform\devices\CVM014x\drivers\spi\spi_drv.c)(0x6940C3DC)(-xc -std=c99 --target=arm-arm-none-eabi -mcpu=cortex-m4 -mfpu=fpv4-sp-d16 -mfloat-abi=hard -c-fno-rtti -funsigned-char -fshort-enums -fshort-wchar-gdwarf-4 -O0 -ffunction-sections -Wno-packed -Wno-missing-variable-declarations -Wno-missing-prototypes -Wno-missing-noreturn -Wno-sign-conversion -Wno-nonportable-include-path -Wno-reserved-id-macro -Wno-unused-macros -Wno-documentation-unknown-command -Wno-documentation -Wno-license-management -Wno-parentheses-equality -Wno-reserved-identifier -Wno-covered-switch-default -Wno-unreachable-code-break -I ../../../../platform/devices/CVM014x -I ../../../../platform/devices/CVM014x/reg-D__UVISION_VERSION="543" -DCVM0146 -DMCU_CVM0146FMLQ-o ./debug_flash/spi_drv.o -MMD)
+I (..\..\..\..\platform\devices\CVM014x\drivers\spi\spi_drv.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\spi_reg.h)(0x6940C3DC)
+F (..\..\..\..\platform\devices\CVM014x\drivers\trgmux\trgmux_drv.c)(0x6940C3DC)(-xc -std=c99 --target=arm-arm-none-eabi -mcpu=cortex-m4 -mfpu=fpv4-sp-d16 -mfloat-abi=hard -c-fno-rtti -funsigned-char -fshort-enums -fshort-wchar-gdwarf-4 -O0 -ffunction-sections -Wno-packed -Wno-missing-variable-declarations -Wno-missing-prototypes -Wno-missing-noreturn -Wno-sign-conversion -Wno-nonportable-include-path -Wno-reserved-id-macro -Wno-unused-macros -Wno-documentation-unknown-command -Wno-documentation -Wno-license-management -Wno-parentheses-equality -Wno-reserved-identifier -Wno-covered-switch-default -Wno-unreachable-code-break -I ../../../../platform/devices/CVM014x -I ../../../../platform/devices/CVM014x/reg-D__UVISION_VERSION="543" -DCVM0146 -DMCU_CVM0146FMLQ-o ./debug_flash/trgmux_drv.o -MMD)
+I (..\..\..\..\platform\devices\CVM014x\drivers\trgmux\trgmux_drv.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\trgmux_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\sim_reg.h)(0x6940C3DC)
+F (..\..\..\..\platform\devices\CVM014x\drivers\uart\uart_drv.c)(0x6940C3DC)(-xc -std=c99 --target=arm-arm-none-eabi -mcpu=cortex-m4 -mfpu=fpv4-sp-d16 -mfloat-abi=hard -c-fno-rtti -funsigned-char -fshort-enums -fshort-wchar-gdwarf-4 -O0 -ffunction-sections -Wno-packed -Wno-missing-variable-declarations -Wno-missing-prototypes -Wno-missing-noreturn -Wno-sign-conversion -Wno-nonportable-include-path -Wno-reserved-id-macro -Wno-unused-macros -Wno-documentation-unknown-command -Wno-documentation -Wno-license-management -Wno-parentheses-equality -Wno-reserved-identifier -Wno-covered-switch-default -Wno-unreachable-code-break -I ../../../../platform/devices/CVM014x -I ../../../../platform/devices/CVM014x/reg-D__UVISION_VERSION="543" -DCVM0146 -DMCU_CVM0146FMLQ-o ./debug_flash/uart_drv.o -MMD)
+I (..\..\..\..\platform\devices\CVM014x\drivers\uart\uart_drv.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\uart_reg.h)(0x6940C3DC)
+F (..\..\..\..\platform\devices\CVM014x\drivers\wdg\wdg_drv.c)(0x6940C3DC)(-xc -std=c99 --target=arm-arm-none-eabi -mcpu=cortex-m4 -mfpu=fpv4-sp-d16 -mfloat-abi=hard -c-fno-rtti -funsigned-char -fshort-enums -fshort-wchar-gdwarf-4 -O0 -ffunction-sections -Wno-packed -Wno-missing-variable-declarations -Wno-missing-prototypes -Wno-missing-noreturn -Wno-sign-conversion -Wno-nonportable-include-path -Wno-reserved-id-macro -Wno-unused-macros -Wno-documentation-unknown-command -Wno-documentation -Wno-license-management -Wno-parentheses-equality -Wno-reserved-identifier -Wno-covered-switch-default -Wno-unreachable-code-break -I ../../../../platform/devices/CVM014x -I ../../../../platform/devices/CVM014x/reg-D__UVISION_VERSION="543" -DCVM0146 -DMCU_CVM0146FMLQ-o ./debug_flash/wdg_drv.o -MMD)
+I (..\..\..\..\platform\devices\CVM014x\drivers\wdg\wdg_drv.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\wdg_reg.h)(0x6940C3DC)
+F (..\..\..\..\platform\devices\CVM014x\mcu.c)(0x6940C3DC)(-xc -std=c99 --target=arm-arm-none-eabi -mcpu=cortex-m4 -mfpu=fpv4-sp-d16 -mfloat-abi=hard -c-fno-rtti -funsigned-char -fshort-enums -fshort-wchar-gdwarf-4 -O0 -ffunction-sections -Wno-packed -Wno-missing-variable-declarations -Wno-missing-prototypes -Wno-missing-noreturn -Wno-sign-conversion -Wno-nonportable-include-path -Wno-reserved-id-macro -Wno-unused-macros -Wno-documentation-unknown-command -Wno-documentation -Wno-license-management -Wno-parentheses-equality -Wno-reserved-identifier -Wno-covered-switch-default -Wno-unreachable-code-break -I ../../../../platform/devices/CVM014x -I ../../../../platform/devices/CVM014x/reg-D__UVISION_VERSION="543" -DCVM0146 -DMCU_CVM0146FMLQ-o ./debug_flash/mcu.o -MMD)
+I (..\..\..\..\platform\devices\CVM014x\mcu.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\CVM014x_features.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\drivers\adc\adc_drv.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\drivers\clock\clock_drv.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\drivers\cmp\cmp_drv.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\drivers\cmu\cmu_drv.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\drivers\cpu\cpu_drv.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\drivers\cpu\cva\CVM014x.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\drivers\cpu\cva\..\cmsis\core_cm4.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\aips_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\mscm_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\cmu_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\fccu_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\edma_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\crc_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\mpu_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\erm_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\eim_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\cse_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\ftfc_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\dmamux_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\axbs_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\prng_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\adc_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\pdb_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\ewm_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\spi_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\mft_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\flexcan_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\pwmlite_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\trgmux_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\sim_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\port_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\i2c_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\uart_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\scg_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\pcc_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\i2sm_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\i2ss_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\cmp_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\lptmr_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\lpit_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\rtc_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\wdg_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\pmc_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\rcm_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\acg_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\apc_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\gpio_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\mcm_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\cache_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\drivers\cpu\irq\irq_drv.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\drivers\crc\crc_drv.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\drivers\cse\cse_drv.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\drivers\edma\edma_drv.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\drivers\eim\eim_drv.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\drivers\erm\erm_drv.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\drivers\ewm\ewm_drv.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\drivers\fccu\fccu_drv.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\drivers\flash\flash_drv.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\drivers\flexcan\flexcan_drv.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\drivers\i2c\i2c_drv.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\drivers\i2sm\i2sm_drv.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\drivers\i2ss\i2ss_drv.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\drivers\lpit\lpit_drv.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\drivers\lptmr\lptmr_drv.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\drivers\mft\mft_drv.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\drivers\mpu\mpu_drv.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\drivers\pdb\pdb_drv.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\drivers\pins\pins_drv.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\drivers\power\power_drv.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\drivers\prng\prng_drv.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\drivers\pwmlite\pwmlite_drv.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\drivers\reset\reset_drv.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\drivers\rtc\rtc_drv.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\drivers\spi\spi_drv.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\drivers\trgmux\trgmux_drv.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\drivers\uart\uart_drv.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\drivers\wdg\wdg_drv.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\drivers\cpu\startup\system_M014x.h)(0x6940C3DC)
+F (..\..\..\..\platform\devices\CVM014x\drivers\cpu\irq\irq_drv.c)(0x6940C3DC)(-xc -std=c99 --target=arm-arm-none-eabi -mcpu=cortex-m4 -mfpu=fpv4-sp-d16 -mfloat-abi=hard -c-fno-rtti -funsigned-char -fshort-enums -fshort-wchar-gdwarf-4 -O0 -ffunction-sections -Wno-packed -Wno-missing-variable-declarations -Wno-missing-prototypes -Wno-missing-noreturn -Wno-sign-conversion -Wno-nonportable-include-path -Wno-reserved-id-macro -Wno-unused-macros -Wno-documentation-unknown-command -Wno-documentation -Wno-license-management -Wno-parentheses-equality -Wno-reserved-identifier -Wno-covered-switch-default -Wno-unreachable-code-break -I ../../../../platform/devices/CVM014x -I ../../../../platform/devices/CVM014x/reg-D__UVISION_VERSION="543" -DCVM0146 -DMCU_CVM0146FMLQ-o ./debug_flash/irq_drv.o -MMD)
+I (..\..\..\..\platform\devices\CVM014x\drivers\cpu\irq\irq_drv.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\drivers\cpu\irq\..\cva\CVM014x.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\drivers\cpu\irq\..\cva\..\cmsis\core_cm4.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\aips_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\mscm_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\cmu_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\fccu_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\edma_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\crc_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\mpu_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\erm_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\eim_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\cse_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\ftfc_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\dmamux_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\axbs_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\prng_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\adc_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\pdb_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\ewm_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\spi_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\mft_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\flexcan_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\pwmlite_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\trgmux_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\sim_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\port_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\i2c_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\uart_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\scg_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\pcc_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\i2sm_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\i2ss_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\cmp_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\lptmr_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\lpit_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\rtc_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\wdg_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\pmc_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\rcm_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\acg_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\apc_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\gpio_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\mcm_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\reg\cache_reg.h)(0x6940C3DC)
+I (..\..\..\..\platform\devices\CVM014x\drivers\cpu\irq\..\..\..\CVM014x_features.h)(0x6940C3DC)

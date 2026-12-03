@@ -1,0 +1,228 @@
+/*@!Encoding:1252*/
+includes
+{
+
+}
+
+variables
+{
+//  timer task1sTimer;
+  char    gECU[15] = "FrontLeftDoor";
+  long    gNodeAddress = 0x11;
+  dword linBusContext;
+  dword canBusContext;
+  
+  enum eSchedTables
+  {
+    MasterReq = 0,
+    DiagResp  = 1,
+    Send      = 3
+  };
+  long gCanTPHandle = 0;
+  byte gdata[2]={0x10,0x01};
+  
+//  ******************
+  msTimer task1msTimer;
+  timer   task1sTimer;
+  message 0x732 eol_PhyReqMsg;
+  message 0x7DF eol_FuncReqMsg;
+  message 0x7B2 ecu_RespMsg;
+  long tpHandle;
+  const dword DiagTxMsgId = 0x732;
+  const dword DiagRxMsgId = 0x7B2;
+  const byte tpPadding = 0x55;
+  // const long tpResponseTimeOut = 5000; /* 5s */
+  const long tpResponseTimeOut = 100000; /* 120s for debug */
+  const long AppCrcEndAddr = 0xFFFFF;   /* 0x7FFFF for 144 0xFFFFF for 146 */
+  const long AppBlockSize = 0x800;
+  const long sidEraseReq = 0xFD01;
+  const long sidFlashDriverCheck = 0xFD02;
+  const long sidDataValidity = 0xFD03;
+  const long sidDataVerifyDependence = 0xFD04;
+  const long emergencyBootBtnPressTimeDuration = 3000; /* ms */
+  const byte emergencyBootReqPeriod = 4; /* ms */
+  const long emergencyBootReqRetryCntMax = 1000;
+  const byte AppJumpToBootDuration = 1000; /* ms */
+  enum E_StdRtn {
+    E_STD_RTN_OK = 0,
+    E_STD_RTN_NG,
+    
+    E_STD_RTN_NUM
+  };
+  
+  enum E_TrueTable {
+    E_FALSE = 0,
+    E_TRUE
+  };
+  
+  enum E_BootCmdOpState {
+    E_BOOT_CMD_OP_IDLE = 0,
+    E_BOOT_CMD_OP_REQ,
+    E_BOOT_CMD_OP_RESP
+  };
+  
+  enum E_FileType{
+    E_FILE_TYPE_NONE = 0,
+    E_FILE_TYPE_SX,
+    E_FILE_TYPE_HEX,
+    E_FILE_TYPE_BIN,
+    
+    E_FILE_TYPE_NUM
+  };
+  
+  enum E_PgmObject {
+    E_PGM_OBJECT_NONE = 0,
+    E_PGM_OBJECT_FLASH_DRIVER,
+    E_PGM_OBJECT_APP,
+    E_PGM_OBJECT_DATA,
+    
+    E_PGM_OBJUECT_NUM
+  }; 
+  
+  enum E_BootState{
+    E_BOOT_STATE_INIT = 0,
+    E_BOOT_STATE_PREPROGRAM,
+    E_BOOT_STATE_PGM,
+    E_BOOT_STATE_POST_PGM,
+    E_BOOT_STATE_END,
+    
+    E_BOOT_STATE_NUM
+  };
+  
+  enum E_BootSubState {
+    E_BOOT_SUBSTATE_NONE = 0,
+    E_BOOT_SUBSTATE_EXTEND_SESSION,
+    E_BOOT_SUBSTATE_TEST_PRESENT,
+    E_BOOT_SUBSTATE_DISABLE_DTC,
+    E_BOOT_SUBSTATE_DISABLE_COM,
+    E_BOOT_SUBSTATE_PGM_SESSION,
+    E_BOOT_SUBSTATE_SECURITY_SEED_REQ,
+    E_BOOT_SUBSTATE_SECURITY_KEY,
+    E_BOOT_SUBSTATE_ERASE_REQ,
+    E_BOOT_SUBSTATE_ERASE_RESULT,
+    E_BOOT_SUBSTATE_DOWNLOAD_REQ,
+    E_BOOT_SUBSTATE_TRANSFER_DATA,
+    E_BOOT_SUBSTATE_TRANSFER_CRC_ADDR,
+    E_BOOT_SUBSTATE_TRANSFER_CRC_DATA,
+    E_BOOT_SUBSTATE_TRANSFER_EXIT,
+    E_BOOT_SUBSTATE_FLASHDRIVER_CHECK_START,
+    E_BOOT_SUBSTATE_FLASHDRIVER_CHECK_RESULT,
+    E_BOOT_SUBSTATE_VALIDIFY_START,
+    E_BOOT_SUBSTATE_VALIDIFY_RESULT,
+    E_BOOT_SUBSTATE_VERIFY_INTEGRITY_START,
+    E_BOOT_SUBSTATE_VERIFY_INTEGRITY_RESULT,
+    E_BOOT_SUBSTATE_RESET,
+    E_BOOT_SUBSTATE_END,
+    E_BOOT_SUBSTATE_ERR,
+    
+    E_BOOT_SUBSTATE_NUM
+  };
+  
+  enum E_RoutineResult {
+    E_ROUTINE_RESULT_NONE = 0,
+    E_ROUTINE_RESULT_OK,
+    E_ROUTINE_RESULT_DOING,
+    E_ROUTINE_RESULT_ERR
+  };
+  
+  enum E_EmergeBootSt {
+    E_EMERGE_BOOT_ST_IDLE = 0,
+    E_EMERGE_BOOT_ST_REQ,
+    E_EMERGE_BOOT_ST_ACTIVE,
+    E_EMERGE_BOOT_ST_NG,
+    E_EMERGE_BOOT_ST_END
+  };
+  
+  struct T_BootEmergencyInfo {
+    enum E_EmergeBootSt emergeBootReq ;
+    int emergeBootBtnPressTimeCnt;
+    byte emergencyBootReqPeriodCnt;
+    long emergencyBootReqRetryCnt;
+  };
+
+  struct T_BootPgmInfo {
+    long pgmStartAddr;
+    long pgmSize;
+    long pgmCnt;
+    byte pgmSn;
+    long pgmSnEnd;
+    int pgmBlockSize;
+  };
+  
+  struct T_FileDataInfo{
+     long flashDrvStartAddr;
+     long flashDrvSize;
+     byte flashDrvData[0x1FFF]; /* 8KBytes */
+     long flashDrvCrc;
+    
+     long appCodeStartAddr;
+     long appCodeSize;
+     byte appCodeData[0xFFFFF]; /* 1MBytes */  /* 0x7FFFF for 144 0xFFFFF for 146 */
+     long appCodeCrc;
+     long appCodeBytesEndNum;
+     long appCodeBlockCrcSn;
+    
+     long calibrationDataStartAddr;
+     long calibrationDataSize;
+     byte calibrationData[0x1FFF]; /* 8KBytes */
+     long calibrationDataCrc;
+     
+  };
+  
+  struct T_BootCb {
+    enum E_BootState bootMainState;
+    enum E_BootSubState bootSubState;
+    struct T_BootPgmInfo pgmInfo;
+    enum E_PgmObject pgmObject;
+    enum E_BootCmdOpState bootCmdOpState;
+    long timeOutCnt;
+    long waitTimeCnt;
+  };
+  
+  enum E_UdsNrcCode {
+      E_UDS_NRC_GENERAL_REJECT                          = 0x10,
+      E_UDS_NRC_SERVICE_NOT_SUPPORTED                   = 0x11,
+      E_UDS_NRC_SUBFUNCTION_NOT_SUPPORTED               = 0x12,
+      E_UDS_NRC_INVALID_MESSAGE_LENGTH_OR_FORMAT        = 0x13,
+      E_UDS_NRC_RESPONSE_TOO_LONG                       = 0x14,
+      E_UDS_NRC_CONDITIONS_NOT_CORRECT                  = 0x22,
+      E_UDS_NRC_REQUEST_SEQUENCE_ERROR                  = 0x24,
+      E_UDS_NRC_REQUEST_OUT_OF_RANGE                    = 0x31,
+      E_UDS_NRC_SECURITY_ACCESS_DENIED                  = 0x33,
+      E_UDS_NRC_INVALID_KEY                             = 0x35,
+      E_UDS_NRC_EXCEEDED_NUMBER_OF_ATTEMPTS             = 0x36,
+      E_UDS_NRC_REQUIRED_TIME_DELAY_NOT_EXPIRED         = 0x37,
+      E_UDS_NRC_UPLOAD_DOWNNLOAD_NOT_ACCEPTED           = 0x70,
+      E_UDS_NRC_TRANSFER_DATA_SUSPENDED                 = 0x71,
+      E_UDS_NRC_GENERAL_PROGRAMMING_FAILURE             = 0x72,
+      E_UDS_NRC_WRONG_BLOCK_SEQUENCE_COUNTER            = 0x73,
+      E_UDS_NRC_SERVICE_BUSY                            = 0x78,
+      E_UDS_NRC_SUBFUNC_NOT_SUPPORTED_IN_ACTIVE_SESSION = 0x7E,
+      E_UDS_NRC_SERVICE_NOT_SUPPORTED_IN_ACTIVE_SESSION = 0x7F
+  };
+  
+  struct T_UdsInfo {
+    byte currentSid;
+    int waitForResponseTimeCnt;
+    byte seed[4];
+    byte securityKey[4];
+    byte txCmdDataBuffer[2064]; /* store cmd information 144a--1026 146b--2064 */ 
+    byte rxCmdDataBuffer[2064]; /* store cmd information */
+    byte routineResult;
+    int tmp_cnt;
+  };
+  
+  struct T_FileDataInfo gFileDataInfo;
+  struct T_BootCb gBootCb;
+  struct T_UdsInfo udsInfo;
+  byte startDownloadRequest = 0;
+  byte updateFlashDriver = 0;
+  byte updateAppData = 0;
+  int cmdPollingCnt = 400; /* 100ms */
+  struct T_BootEmergencyInfo bootEmergencyInfo;
+  int index;
+  
+}
+
+
+

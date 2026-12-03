@@ -1,0 +1,78 @@
+<DataBase>
+
+  <Device>
+   <ChipInfo Vendor="CVA BLUE WHALE" Name="CVM0114" WorkRAMAddr="0x20000000" WorkRAMSize="0x4400"Core="JLINK_CORE_CORTEX_M0" JLinkScriptFile="Devices/CVA_BLUE_WHALE/CVM01xx/CVM0114.JLinkScript" />
+   <FlashBankInfo Name="Internel Flash" BaseAddr="0x00000000" MaxSize="0x00010000" Loader="Devices/CVA_BLUE_WHALE/CVM01xx/CVM0114_PFLASH.FLM" LoaderType="FLASH_ALGO_TYPE_OPEN" />
+  </Device>
+  
+  <Device>
+   <ChipInfo Vendor="CVA BLUE WHALE" Name="CVM0116" WorkRAMAddr="0x20000000" WorkRAMSize="0x4400"Core="JLINK_CORE_CORTEX_M0" JLinkScriptFile="Devices/CVA_BLUE_WHALE/CVM01xx/CVM0116.JLinkScript" />
+   <FlashBankInfo Name="Internel Flash" BaseAddr="0x00000000" MaxSize="0x00020000" Loader="Devices/CVA_BLUE_WHALE/CVM01xx/CVM0116_PFLASH.FLM" LoaderType="FLASH_ALGO_TYPE_OPEN" />
+  </Device>
+  
+  <Device>
+   <ChipInfo Vendor="CVA BLUE WHALE" Name="CVM0118" WorkRAMAddr="0x20000000" WorkRAMSize="0x6400"Core="JLINK_CORE_CORTEX_M0" JLinkScriptFile="Devices/CVA_BLUE_WHALE/CVM01xx/CVM0118.JLinkScript" />
+   <FlashBankInfo Name="Internel Flash" BaseAddr="0x00000000" MaxSize="0x00038000" Loader="Devices/CVA_BLUE_WHALE/CVM01xx/CVM0118_PFLASH.FLM" LoaderType="FLASH_ALGO_TYPE_OPEN" />
+  </Device>
+
+  <Device>
+   <ChipInfo Vendor="CVA BLUE WHALE" Name="CVM0126" WorkRAMAddr="0x20000000" WorkRAMSize="0x2000"Core="JLINK_CORE_CORTEX_M0" JLinkScriptFile="Devices/CVA_BLUE_WHALE/CVM01xx/CVM0126.JLinkScript" />
+   <FlashBankInfo Name="Internel Flash" BaseAddr="0x00000000" MaxSize="0x00020000" Loader="Devices/CVA_BLUE_WHALE/CVM01xx/CVM0126_PFLASH.FLM" LoaderType="FLASH_ALGO_TYPE_OPEN" />
+  </Device>
+  
+  <Device>
+   <ChipInfo Vendor="CVA BLUE WHALE" Name="CVM0127" WorkRAMAddr="0x20000000" WorkRAMSize="0x2000"Core="JLINK_CORE_CORTEX_M0" JLinkScriptFile="Devices/CVA_BLUE_WHALE/CVM01xx/CVM0127.JLinkScript" />
+   <FlashBankInfo Name="Internel Flash" BaseAddr="0x00000000" MaxSize="0x00020000" Loader="Devices/CVA_BLUE_WHALE/CVM01xx/CVM0127_PFLASH.FLM" LoaderType="FLASH_ALGO_TYPE_OPEN" />
+  </Device>
+  
+  <Device>
+   <ChipInfo Vendor="CVA BLUE WHALE" Name="CVM0128" WorkRAMAddr="0x20000000" WorkRAMSize="0x4000"Core="JLINK_CORE_CORTEX_M0" JLinkScriptFile="Devices/CVA_BLUE_WHALE/CVM01xx/CVM0128.JLinkScript" />
+   <FlashBankInfo Name="Internel Flash" BaseAddr="0x00000000" MaxSize="0x00038000" Loader="Devices/CVA_BLUE_WHALE/CVM01xx/CVM0128_PFLASH.FLM" LoaderType="FLASH_ALGO_TYPE_OPEN" />
+  </Device>
+  
+  <Device>
+   <ChipInfo Vendor="CVA BLUE WHALE" Name="CVM0129" WorkRAMAddr="0x20000000" WorkRAMSize="0x4000"Core="JLINK_CORE_CORTEX_M0" JLinkScriptFile="Devices/CVA_BLUE_WHALE/CVM01xx/CVM0129.JLinkScript" />
+   <FlashBankInfo Name="Internel Flash" BaseAddr="0x00000000" MaxSize="0x00038000" Loader="Devices/CVA_BLUE_WHALE/CVM01xx/CVM0129_PFLASH.FLM" LoaderType="FLASH_ALGO_TYPE_OPEN" />
+  </Device>
+  
+  <Device>
+   <ChipInfo Vendor="CVA BLUE WHALE" Name="CVM0144A" WorkRAMAddr="0x20000000" WorkRAMSize="0xF000" Core="JLINK_CORE_CORTEX_M4" JLinkScriptFile="Devices/CVA_BLUE_WHALE/CVM01xx/CVM0144A.JLinkScript" />
+   <FlashBankInfo Name="Internel Flash" BaseAddr="0x00000000" MaxSize="0x00080000" Loader="Devices/CVA_BLUE_WHALE/CVM01xx/CVM0144A_PFLASH.FLM" LoaderType="FLASH_ALGO_TYPE_OPEN" />
+  </Device>
+  
+  <Device>
+   <ChipInfo Vendor="CVA BLUE WHALE" Name="CVM0142" WorkRAMAddr="0x20000000" WorkRAMSize="0x7000" Core="JLINK_CORE_CORTEX_M4" JLinkScriptFile="Devices/CVA_BLUE_WHALE/CVM01xx/CVM0142.JLinkScript" />
+   <FlashBankInfo Name="Internel Flash" BaseAddr="0x00000000" MaxSize="0x00040000" Loader="Devices/CVA_BLUE_WHALE/CVM01xx/CVM0142_PFLASH.FLM" LoaderType="FLASH_ALGO_TYPE_OPEN" />
+  </Device>
+  
+  <Device>
+   <ChipInfo Vendor="CVA BLUE WHALE" Name="CVM0144" WorkRAMAddr="0x20000000" WorkRAMSize="0xF000" Core="JLINK_CORE_CORTEX_M4" JLinkScriptFile="Devices/CVA_BLUE_WHALE/CVM01xx/CVM0144.JLinkScript" />
+   <FlashBankInfo Name="Internel Flash" BaseAddr="0x00000000" MaxSize="0x00080000" Loader="Devices/CVA_BLUE_WHALE/CVM01xx/CVM0144_PFLASH.FLM" LoaderType="FLASH_ALGO_TYPE_OPEN" />
+  </Device>
+
+  <Device>
+   <ChipInfo Vendor="CVA BLUE WHALE" Name="CVM0146" WorkRAMAddr="0x20000000" WorkRAMSize="0xF000" Core="JLINK_CORE_CORTEX_M4" JLinkScriptFile="Devices/CVA_BLUE_WHALE/CVM01xx/CVM0146.JLinkScript"/>
+   <FlashBankInfo Name="Internel Flash" BaseAddr="0x00000000" MaxSize="0x00100000" Loader="Devices/CVA_BLUE_WHALE/CVM01xx/CVM0146_PFLASH.FLM" LoaderType="FLASH_ALGO_TYPE_OPEN" />
+  </Device>
+  
+   <Device>
+   <ChipInfo Vendor="CVA BLUE WHALE" Name="CVM0156" WorkRAMAddr="0x20000000" WorkRAMSize="0x2000"Core="JLINK_CORE_CORTEX_M0" JLinkScriptFile="Devices/CVA_BLUE_WHALE/CVM01xx/CVM0156.JLinkScript" />
+   <FlashBankInfo Name="Internel Flash" BaseAddr="0x00000000" MaxSize="0x00020000" Loader="Devices/CVA_BLUE_WHALE/CVM01xx/CVM0156_PFLASH.FLM" LoaderType="FLASH_ALGO_TYPE_OPEN" />
+  </Device>
+  
+  <Device>
+   <ChipInfo Vendor="CVA BLUE WHALE" Name="CVM0157" WorkRAMAddr="0x20000000" WorkRAMSize="0x2000"Core="JLINK_CORE_CORTEX_M0" JLinkScriptFile="Devices/CVA_BLUE_WHALE/CVM01xx/CVM0157.JLinkScript" />
+   <FlashBankInfo Name="Internel Flash" BaseAddr="0x00000000" MaxSize="0x00020000" Loader="Devices/CVA_BLUE_WHALE/CVM01xx/CVM0157_PFLASH.FLM" LoaderType="FLASH_ALGO_TYPE_OPEN" />
+  </Device>
+  
+  <Device>
+   <ChipInfo Vendor="CVA BLUE WHALE" Name="CVM0158" WorkRAMAddr="0x20000000" WorkRAMSize="0x4000"Core="JLINK_CORE_CORTEX_M0" JLinkScriptFile="Devices/CVA_BLUE_WHALE/CVM01xx/CVM0158.JLinkScript" />
+   <FlashBankInfo Name="Internel Flash" BaseAddr="0x00000000" MaxSize="0x00038000" Loader="Devices/CVA_BLUE_WHALE/CVM01xx/CVM0158_PFLASH.FLM" LoaderType="FLASH_ALGO_TYPE_OPEN" />
+  </Device>
+  
+  <Device>
+   <ChipInfo Vendor="CVA BLUE WHALE" Name="CVM0159" WorkRAMAddr="0x20000000" WorkRAMSize="0x4000"Core="JLINK_CORE_CORTEX_M0" JLinkScriptFile="Devices/CVA_BLUE_WHALE/CVM01xx/CVM0159.JLinkScript" />
+   <FlashBankInfo Name="Internel Flash" BaseAddr="0x00000000" MaxSize="0x00038000" Loader="Devices/CVA_BLUE_WHALE/CVM01xx/CVM0159_PFLASH.FLM" LoaderType="FLASH_ALGO_TYPE_OPEN" />
+  </Device>
+  
+</DataBase>

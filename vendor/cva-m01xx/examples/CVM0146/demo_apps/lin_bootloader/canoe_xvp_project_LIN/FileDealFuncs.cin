@@ -1,0 +1,857 @@
+/*@!Encoding:1252*/
+includes
+{
+
+}
+
+variables
+{
+}
+
+enum E_FileType File_JudgeFileType(char filePathStr[])
+{
+  enum E_FileType rtn;
+  
+  if((strstr_regex(filePathStr, ".s19") != -1) ||
+    (strstr_regex(filePathStr, ".sx") != -1) ||
+    (strstr_regex(filePathStr, ".srec") != -1))
+  {
+    rtn = E_FILE_TYPE_SX ;
+  }
+  else if(strstr_regex(filePathStr, ".hex") != -1)
+  {
+    rtn = E_FILE_TYPE_HEX;
+  }
+  else if(strstr_regex(filePathStr, ".bin") != -1)
+  {
+     rtn = E_FILE_TYPE_BIN;
+  }
+  else
+  {
+    rtn = E_FILE_TYPE_NONE;
+  }
+  
+  return rtn;
+}
+
+
+byte File_CharConvertToHex(char ch)
+{
+    byte  val = 0;
+    if ( ch >= '0' && ch <= '9')
+    {
+      val = ch - '0';      
+    }
+    if ( ch >= 'a' && ch <= 'f')
+    {
+      val = (ch - 'a') + 10;      
+    }
+    if ( ch >= 'A' && ch <= 'F')
+    {
+      val = (ch - 'A') + 10;       
+    }
+    return val;
+}
+
+byte File_SxFileRead(enum E_PgmObject pgmObject, char filePath[])
+{
+  dword fileHandle;
+  byte readErrSt = 0;
+   byte PadLineCheck;
+  byte PadLineFinded = 0;
+  
+  fileHandle = openFileRead(filePath, 0);
+  if(fileHandle != 0)
+  {
+    char lineString[128];
+    byte firstLineRead = 0;
+    // long cnt= 0;
+    firstLineRead = 0;
+    readErrSt = 0;
+    
+    /* Filled the local data buffer with 0xFF */
+    if(pgmObject == E_PGM_OBJECT_FLASH_DRIVER)
+    {
+      long i = 0, dataBufferSize = 0;
+      
+      gFileDataInfo.flashDrvStartAddr = 0;
+      gFileDataInfo.flashDrvSize = 0;
+      dataBufferSize = elCount(gFileDataInfo.flashDrvData);
+      
+      for(i = 0; i< dataBufferSize; i++)
+      {
+        gFileDataInfo.flashDrvData[i] = 0xFF;
+      }
+    }
+    else if(pgmObject == E_PGM_OBJECT_APP)
+    {
+      long i = 0, dataBufferSize = 0;
+      
+      gFileDataInfo.appCodeStartAddr = 0;
+      gFileDataInfo.appCodeSize = 0;
+      dataBufferSize = elCount(gFileDataInfo.appCodeData);
+      
+      for(i = 0; i< dataBufferSize; i++)
+      {
+        gFileDataInfo.appCodeData[i] = 0xFF;
+      }
+    }
+    else
+    {
+      long i = 0, dataBufferSize = 0;
+      
+      gFileDataInfo.calibrationDataStartAddr = 0;
+      gFileDataInfo.calibrationDataSize = 0;
+      dataBufferSize = elCount(gFileDataInfo.calibrationData);
+      
+      for(i = 0; i< dataBufferSize; i++)
+      {
+        gFileDataInfo.calibrationData[i] = 0xFF;
+      }
+    }
+    
+    while((fileGetString(lineString, elCount(lineString), fileHandle) != 0) && (readErrSt == 0))
+    {
+        PadLineCheck=1;
+      if(lineString[0] == 'S')
+      {
+        byte lineByteNums = 0;
+        byte x = 0;
+        
+        switch(lineString[1])
+        {
+          case '1':
+            if(firstLineRead == 0)
+            {
+              firstLineRead = 1;
+              /* Get the current line byte nums */
+              lineByteNums = File_CharConvertToHex(lineString[2]) * 0x10 + File_CharConvertToHex(lineString[3]);
+              
+              if(pgmObject == E_PGM_OBJECT_FLASH_DRIVER)
+              {
+                gFileDataInfo.flashDrvSize = 0;
+                gFileDataInfo.flashDrvStartAddr = 0;
+              }
+              else if(pgmObject == E_PGM_OBJECT_APP)
+              {
+                gFileDataInfo.appCodeSize = 0;
+                gFileDataInfo.appCodeStartAddr = 0;
+              }
+              else
+              {
+                gFileDataInfo.calibrationDataSize = 0;
+                gFileDataInfo.calibrationDataStartAddr = 0;
+              }
+              
+              /* Frome the first valid line to Get the start memory address */
+              if(pgmObject == E_PGM_OBJECT_FLASH_DRIVER)
+              {
+                gFileDataInfo.flashDrvStartAddr = File_CharConvertToHex(lineString[4]) * 0x1000 + File_CharConvertToHex(lineString[5]) * 0x100 + 
+                                             File_CharConvertToHex(lineString[6]) * 0x10 + File_CharConvertToHex(lineString[7]);
+              }
+              else if(pgmObject == E_PGM_OBJECT_APP)
+              {
+                gFileDataInfo.appCodeStartAddr = File_CharConvertToHex(lineString[4]) * 0x1000 + File_CharConvertToHex(lineString[5]) * 0x100 + 
+                                             File_CharConvertToHex(lineString[6]) * 0x10 + File_CharConvertToHex(lineString[7]);
+              }
+              else
+              {
+                gFileDataInfo.calibrationDataStartAddr = File_CharConvertToHex(lineString[4]) * 0x1000 + File_CharConvertToHex(lineString[5]) * 0x100 + 
+                                             File_CharConvertToHex(lineString[6]) * 0x10 + File_CharConvertToHex(lineString[7]); 
+              }
+            }
+            
+            /* Get the current line byte nums */
+            lineByteNums = File_CharConvertToHex(lineString[2]) * 0x10 + File_CharConvertToHex(lineString[3]);
+            
+            if(pgmObject == E_PGM_OBJECT_FLASH_DRIVER)
+            {
+              if((gFileDataInfo.flashDrvSize + lineByteNums - 3) > elCount(gFileDataInfo.flashDrvData))
+              {
+                // Display_OutputView("当前读取的文件大小超出指定的范围'');
+                readErrSt = 1;
+                break;
+              }
+            }
+            else if(pgmObject == E_PGM_OBJECT_APP)
+            {
+              if((gFileDataInfo.appCodeSize + lineByteNums - 3) > elCount(gFileDataInfo.appCodeData))
+              {
+                //  // Display_OutputView("当前读取的文件大小超出指定的范围''?);
+                readErrSt = 1;
+                break;
+              }
+            }
+            else
+            {
+              if((gFileDataInfo.calibrationDataSize + lineByteNums - 3) > elCount(gFileDataInfo.calibrationData))
+              {
+                //  // Display_OutputView("当前读取的文件大小超出指定的范围''?);
+                readErrSt = 1;
+                break;
+              }
+            }
+            
+            for(x = 0; x < (lineByteNums - 3); x++)
+            {
+              if(pgmObject == E_PGM_OBJECT_FLASH_DRIVER)
+              {
+                gFileDataInfo.flashDrvData[gFileDataInfo.flashDrvSize++] = File_CharConvertToHex(lineString[x*2 + 8]) * 0x10 + File_CharConvertToHex(lineString[x*2 + 9]);
+              }
+              else if(pgmObject == E_PGM_OBJECT_APP)
+              {
+                gFileDataInfo.appCodeData[gFileDataInfo.appCodeSize++] = File_CharConvertToHex(lineString[x*2 + 8]) * 0x10 + File_CharConvertToHex(lineString[x*2 + 9]);
+              }
+              else
+              {
+                gFileDataInfo.calibrationData[gFileDataInfo.calibrationDataSize++] = File_CharConvertToHex(lineString[x*2 + 8]) * 0x10 + File_CharConvertToHex(lineString[x*2 + 9]);
+              }
+            }
+            break;
+            
+          case '2':
+            if(firstLineRead == 0)
+            {
+              firstLineRead = 1;
+
+              if(pgmObject == E_PGM_OBJECT_FLASH_DRIVER)
+              {
+                gFileDataInfo.flashDrvSize = 0;
+                gFileDataInfo.flashDrvStartAddr = 0;
+              }
+              else if(pgmObject == E_PGM_OBJECT_APP)
+              {
+                gFileDataInfo.appCodeSize = 0;
+                gFileDataInfo.appCodeStartAddr = 0;
+              }
+              else
+              {
+                gFileDataInfo.calibrationDataSize = 0;
+                gFileDataInfo.calibrationDataStartAddr = 0;
+              }
+              
+              if(pgmObject == E_PGM_OBJECT_FLASH_DRIVER)
+              {
+                /* Frome the first valid line to Get the start memory address */
+                gFileDataInfo.flashDrvStartAddr = File_CharConvertToHex(lineString[4]) * 0x100000 + File_CharConvertToHex(lineString[5]) * 0x10000 + 
+                                             File_CharConvertToHex(lineString[6]) * 0x1000 + File_CharConvertToHex(lineString[7]) * 0x100 + 
+                                             File_CharConvertToHex(lineString[8]) * 0x10 + File_CharConvertToHex(lineString[9]);
+              }
+              else if(pgmObject == E_PGM_OBJECT_APP)
+              {
+                /* Frome the first valid line to Get the start memory address */
+                gFileDataInfo.appCodeStartAddr = File_CharConvertToHex(lineString[4]) * 0x100000 + File_CharConvertToHex(lineString[5]) * 0x10000 + 
+                                             File_CharConvertToHex(lineString[6]) * 0x1000 + File_CharConvertToHex(lineString[7]) * 0x100 + 
+                                             File_CharConvertToHex(lineString[8]) * 0x10 + File_CharConvertToHex(lineString[9]);
+              }
+              else
+              {
+                /* Frome the first valid line to Get the start memory address */
+                gFileDataInfo.calibrationDataStartAddr = File_CharConvertToHex(lineString[4]) * 0x100000 + File_CharConvertToHex(lineString[5]) * 0x10000 + 
+                                             File_CharConvertToHex(lineString[6]) * 0x1000 + File_CharConvertToHex(lineString[7]) * 0x100 + 
+                                             File_CharConvertToHex(lineString[8]) * 0x10 + File_CharConvertToHex(lineString[9]);
+              }
+            }
+            
+            /* Get the current line byte nums */
+            lineByteNums = File_CharConvertToHex(lineString[2]) * 0x10 + File_CharConvertToHex(lineString[3]);
+
+            if(pgmObject == E_PGM_OBJECT_FLASH_DRIVER)
+            {
+              if((gFileDataInfo.flashDrvSize + lineByteNums - 4) > elCount(gFileDataInfo.flashDrvData))
+              {
+                //  // Display_OutputView("当前读取的文件大小超出指定的范围'');
+                readErrSt = 1;
+                break;
+              }
+            }
+            else if(pgmObject == E_PGM_OBJECT_APP)
+            {
+              if((gFileDataInfo.appCodeSize + lineByteNums - 4) > elCount(gFileDataInfo.appCodeData))
+              {
+                //  //  // Display_OutputView("当前读取的文件大小超出指定的范围'');
+                readErrSt = 1;
+                break;
+              }
+            }
+            else
+            {
+              if((gFileDataInfo.calibrationDataSize + lineByteNums - 4) > elCount(gFileDataInfo.calibrationData))
+              {
+                //  //  // Display_OutputView("当前读取的文件大小超出指定的范围'');
+                readErrSt = 1;
+                break;
+              }
+            }
+            
+            for(x = 0; x < (lineByteNums - 4); x++)
+            {
+              if(PadLineCheck==1)
+              {
+                if(lineString[x*2+10]=='F'&&lineString[x*2+11]=='F')
+                { 
+                  PadLineCheck=PadLineCheck && 1;
+                }
+                else{
+                  PadLineCheck=0; /* this is not a pad line */ 
+                }
+              }
+
+              if(pgmObject == E_PGM_OBJECT_FLASH_DRIVER)
+              {
+                gFileDataInfo.flashDrvData[gFileDataInfo.flashDrvSize++] = File_CharConvertToHex(lineString[x*2 + 10]) * 0x10 + File_CharConvertToHex(lineString[x*2 + 11]);
+              }
+              else if(pgmObject == E_PGM_OBJECT_APP)
+              {
+                gFileDataInfo.appCodeData[gFileDataInfo.appCodeSize++] = File_CharConvertToHex(lineString[x*2 + 10]) * 0x10 + File_CharConvertToHex(lineString[x*2 + 11]);
+              }
+              else
+              {
+                gFileDataInfo.calibrationData[gFileDataInfo.calibrationDataSize++] = File_CharConvertToHex(lineString[x*2 + 10]) * 0x10 + File_CharConvertToHex(lineString[x*2 + 11]);
+              }
+            }
+            
+            if(PadLineFinded==0 && PadLineCheck==1)  /* if a pad line */
+            {
+              gFileDataInfo.appCodeBytesEndNum=gFileDataInfo.appCodeSize;
+              PadLineFinded=1;
+            }
+
+            break;
+            
+          case '3':
+            if(firstLineRead == 0)
+            {
+              firstLineRead = 1;
+              
+              /* Get the current line byte nums */
+              lineByteNums = File_CharConvertToHex(lineString[2]) * 0x10 + File_CharConvertToHex(lineString[3]);
+
+              if(pgmObject == E_PGM_OBJECT_FLASH_DRIVER)
+              {
+                gFileDataInfo.flashDrvSize = 0;
+                gFileDataInfo.flashDrvStartAddr = 0;
+              }
+              else if(pgmObject == E_PGM_OBJECT_APP)
+              {
+                gFileDataInfo.appCodeSize = 0;
+                gFileDataInfo.appCodeStartAddr = 0;
+              }
+              else
+              {
+                gFileDataInfo.calibrationDataSize = 0;
+                gFileDataInfo.calibrationDataStartAddr = 0;
+              }
+              
+              if(pgmObject == E_PGM_OBJECT_FLASH_DRIVER)
+              {
+                /* Frome the first valid line to Get the start memory address */
+                gFileDataInfo.flashDrvStartAddr = File_CharConvertToHex(lineString[4]) * 0x10000000 + File_CharConvertToHex(lineString[5]) * 0x1000000 + 
+                                             File_CharConvertToHex(lineString[6]) * 0x100000 + File_CharConvertToHex(lineString[7]) * 0x10000 + 
+                                             File_CharConvertToHex(lineString[8]) * 0x1000 + File_CharConvertToHex(lineString[9]) * 0x100 + 
+                                             File_CharConvertToHex(lineString[10]) * 0x10 + File_CharConvertToHex(lineString[11]);
+              }
+              else if(pgmObject == E_PGM_OBJECT_APP)
+              {
+                /* Frome the first valid line to Get the start memory address */
+                gFileDataInfo.appCodeStartAddr = File_CharConvertToHex(lineString[4]) * 0x10000000 + File_CharConvertToHex(lineString[5]) * 0x1000000 + 
+                                             File_CharConvertToHex(lineString[6]) * 0x100000 + File_CharConvertToHex(lineString[7]) * 0x10000 + 
+                                             File_CharConvertToHex(lineString[8]) * 0x1000 + File_CharConvertToHex(lineString[9]) * 0x100 + 
+                                             File_CharConvertToHex(lineString[10]) * 0x10 + File_CharConvertToHex(lineString[11]);
+              }
+              else
+              {
+                /* Frome the first valid line to Get the start memory address */
+                gFileDataInfo.calibrationDataStartAddr = File_CharConvertToHex(lineString[4]) * 0x10000000 + File_CharConvertToHex(lineString[5]) * 0x1000000 + 
+                                             File_CharConvertToHex(lineString[6]) * 0x100000 + File_CharConvertToHex(lineString[7]) * 0x10000 + 
+                                             File_CharConvertToHex(lineString[8]) * 0x1000 + File_CharConvertToHex(lineString[9]) * 0x100 + 
+                                             File_CharConvertToHex(lineString[10]) * 0x10 + File_CharConvertToHex(lineString[11]);
+              }
+            }
+
+            /* Get the current line byte nums */
+            lineByteNums = File_CharConvertToHex(lineString[2]) * 0x10 + File_CharConvertToHex(lineString[3]);
+
+            if(pgmObject == E_PGM_OBJECT_FLASH_DRIVER)
+            {
+              if((gFileDataInfo.flashDrvSize + lineByteNums - 5) > elCount(gFileDataInfo.flashDrvData))
+              {
+                //  // Display_OutputView("当前读取的文件大小超出指定的范围'');
+                readErrSt = 1;
+                break;
+              }
+            }
+            else if(pgmObject == E_PGM_OBJECT_APP)
+            {
+              if((gFileDataInfo.appCodeSize + lineByteNums - 5) > elCount(gFileDataInfo.appCodeData))
+              {
+                //  // Display_OutputView("当前读取的文件大小超出指定的范围'');
+                readErrSt = 1;
+                break;
+              }
+            }
+            else
+            {
+              if((gFileDataInfo.calibrationDataSize + lineByteNums - 5) > elCount(gFileDataInfo.calibrationData))
+              {
+                //  // Display_OutputView("当前读取的文件大小超出指定的范围'');
+                readErrSt = 1;
+                break;
+              }
+            }
+            
+            for(x = 0; x < (lineByteNums - 5); x++)
+            {
+              if(pgmObject == E_PGM_OBJECT_FLASH_DRIVER)
+              {
+                gFileDataInfo.flashDrvData[gFileDataInfo.flashDrvSize++] = File_CharConvertToHex(lineString[x*2 + 12]) * 0x10 + File_CharConvertToHex(lineString[x*2 + 13]);
+              }
+              else if(pgmObject == E_PGM_OBJECT_APP)
+              {
+                gFileDataInfo.appCodeData[gFileDataInfo.appCodeSize++] = File_CharConvertToHex(lineString[x*2 + 12]) * 0x10 + File_CharConvertToHex(lineString[x*2 + 13]);
+              }
+              else
+              {
+                gFileDataInfo.calibrationData[gFileDataInfo.calibrationDataSize++] = File_CharConvertToHex(lineString[x*2 + 12]) * 0x10 + File_CharConvertToHex(lineString[x*2 + 13]);
+              }
+            }
+            break;
+            
+          default:
+            break;
+        }
+      }
+    }
+    
+    fileClose(fileHandle);
+  }
+  
+  return readErrSt;
+}
+
+byte File_HexFileRead(enum E_PgmObject pgmObject,char filePath[])
+{
+  dword fileHandle;
+  byte readErrSt = 0;
+  byte PadLineCheck;
+  byte PadLineFinded = 0;
+  fileHandle = openFileRead(filePath, 0);
+  if(fileHandle != 0)
+  {
+    char lineString[128];
+    byte firstLineRead = 0;
+    long offsetAddr = 0;
+    long cnt= 0;
+    offsetAddr = 0;
+    readErrSt = 0;
+    firstLineRead = 0;
+    
+    /* Filled the local data buffer with 0xFF */
+    if(pgmObject == E_PGM_OBJECT_FLASH_DRIVER)
+    {
+      long i = 0, dataBufferSize = 0;
+      
+      gFileDataInfo.flashDrvStartAddr = 0;
+      gFileDataInfo.flashDrvSize = 0;
+      dataBufferSize = elCount(gFileDataInfo.flashDrvData);
+      
+      for(i = 0; i< dataBufferSize; i++)
+      {
+        gFileDataInfo.flashDrvData[i] = 0xFF;
+      }
+    }
+    else if(pgmObject == E_PGM_OBJECT_APP)
+    {
+      long i = 0, dataBufferSize = 0;
+      
+      gFileDataInfo.appCodeStartAddr = 0;
+      gFileDataInfo.appCodeSize = 0;
+      dataBufferSize = elCount(gFileDataInfo.appCodeData);
+      
+      for(i = 0; i< dataBufferSize; i++)
+      {
+        gFileDataInfo.appCodeData[i] = 0xFF;
+      }
+    }
+    else
+    {
+      long i = 0, dataBufferSize = 0;
+      
+      gFileDataInfo.calibrationDataStartAddr = 0;
+      gFileDataInfo.calibrationDataSize = 0;
+      dataBufferSize = elCount(gFileDataInfo.calibrationData);
+      
+      for(i = 0; i< dataBufferSize; i++)
+      {
+        gFileDataInfo.calibrationData[i] = 0xFF;
+      }
+    }
+    
+    while((fileGetString(lineString, elCount(lineString), fileHandle) != 0) && (readErrSt == 0))
+    {
+       PadLineCheck=1;
+      // if(cnt<10)
+      // {
+      //    write("lineString is %s \n",lineString);
+      //    cnt++;
+      // }
+      cnt++;
+      if(lineString[0] == ':')
+      {
+        byte currentLineByteLen = 0, lastLineByteLen = 0, x = 0;
+        byte dataRecordType = 0;
+        long currentStartAddress = 0, lastStartAddr = 0;
+        
+        lastLineByteLen = 0;
+        lastStartAddr = 0;
+        
+        dataRecordType = File_CharConvertToHex(lineString[7]) * 0x10 + File_CharConvertToHex(lineString[8]);
+        currentLineByteLen = File_CharConvertToHex(lineString[1]) * 0x10 + File_CharConvertToHex(lineString[2]);
+        
+        if(currentLineByteLen > 0)
+        {
+          currentStartAddress = File_CharConvertToHex(lineString[3]) * 0x1000 + File_CharConvertToHex(lineString[4]) * 0x100 + 
+                              File_CharConvertToHex(lineString[5]) * 0x10 + File_CharConvertToHex(lineString[6]);
+
+          currentStartAddress |= offsetAddr;
+        }
+        
+        switch(dataRecordType)
+        {
+          case 0x00:
+            if(firstLineRead == 0)
+            {
+              firstLineRead = 1;
+              
+              if(pgmObject == E_PGM_OBJECT_FLASH_DRIVER)
+              {
+                /* Frome the first valid line to Get the start memory address */
+                gFileDataInfo.flashDrvStartAddr = currentStartAddress;
+                gFileDataInfo.flashDrvSize = 0;
+              }
+              else if(pgmObject == E_PGM_OBJECT_APP)
+              {
+                /* Frome the first valid line to Get the start memory address */
+                gFileDataInfo.appCodeStartAddr = currentStartAddress;
+                gFileDataInfo.appCodeSize = 0;
+              }
+              else
+              {
+                /* Frome the first valid line to Get the start memory address */
+                gFileDataInfo.calibrationDataStartAddr = currentStartAddress;
+                gFileDataInfo.calibrationDataSize = 0;
+              }
+              
+              write(" start address: [%02x]: [%02x] ,[%02x], [%02x]...",gFileDataInfo.appCodeStartAddr, gFileDataInfo.appCodeSize, pgmObject, firstLineRead);
+            }
+            else
+            {
+              //write(" error start address: [%02x]: [%02x] ,[%02x], [%02x]...",gFileDataInfo.appCodeStartAddr, gFileDataInfo.appCodeSize, pgmObject, firstLineRead);
+              if(currentStartAddress >= (lastLineByteLen + lastStartAddr))
+              {
+                if(pgmObject == E_PGM_OBJECT_FLASH_DRIVER)
+                {
+                  /* Frome the first valid line to Get the start memory address */
+                  gFileDataInfo.flashDrvSize = currentStartAddress - gFileDataInfo.flashDrvStartAddr;
+                }
+                else if(pgmObject == E_PGM_OBJECT_APP)
+                {
+                  /* Frome the first valid line to Get the start memory address */
+                  gFileDataInfo.appCodeSize = currentStartAddress - gFileDataInfo.appCodeStartAddr;
+                }
+                else
+                {
+                  /* Frome the first valid line to Get the start memory address */
+                  gFileDataInfo.calibrationDataSize = currentStartAddress - gFileDataInfo.calibrationDataStartAddr;
+                }
+              }
+              else
+              {
+                //  // Display_OutputView("当前读取的memory起始地址不是递增的趋势！");
+                break;
+              }
+            }
+            
+            if(pgmObject == E_PGM_OBJECT_FLASH_DRIVER)
+            {
+              if((gFileDataInfo.flashDrvSize + currentLineByteLen) > elCount(gFileDataInfo.flashDrvData))
+              {
+                //  // Display_OutputView("当前读取的文件大小超出指定的范围'');
+                readErrSt = 1;
+                break;
+              }
+            }
+            else if(pgmObject == E_PGM_OBJECT_APP)
+            {
+              if((gFileDataInfo.appCodeSize + currentLineByteLen) > elCount(gFileDataInfo.appCodeData))
+              {
+                //  // Display_OutputView("当前读取的文件大小超出指定的范围'');
+                readErrSt = 1;
+                break;
+              }
+            }
+            else
+            {
+              if((gFileDataInfo.calibrationDataSize + currentLineByteLen) > elCount(gFileDataInfo.calibrationData))
+              {
+                //  // Display_OutputView("当前读取的文件大小超出指定的范围'');
+                readErrSt = 1;
+                break;
+              }
+            }
+            
+            for(x = 0; x < currentLineByteLen; x++)
+            {
+                  // if(cnt==2856)
+              if(PadLineCheck==1)
+              {
+                // // writeLineEx(newPage,4,"lineString[x+9] is %c \n",lineString[x+9]);
+                if(lineString[x*2+9]=='F'&&lineString[x*2+10]=='F')
+                { 
+                  // writeLineEx(newPage,4,"\n lineString[x+9]=='F' \n");
+                  PadLineCheck=PadLineCheck && 1;
+                }
+                else{
+                  PadLineCheck=0; /* this is not a pad line */ 
+                }
+              }
+             
+              if(pgmObject == E_PGM_OBJECT_FLASH_DRIVER)
+              {
+                gFileDataInfo.flashDrvData[gFileDataInfo.flashDrvSize++] = File_CharConvertToHex(lineString[x*2 + 9]) * 0x10 + File_CharConvertToHex(lineString[x*2 + 10]);
+              }
+              else if(pgmObject == E_PGM_OBJECT_APP)
+              {
+                gFileDataInfo.appCodeData[gFileDataInfo.appCodeSize++] = File_CharConvertToHex(lineString[x*2 + 9]) * 0x10 + File_CharConvertToHex(lineString[x*2 + 10]);
+              }
+              else
+              {
+                gFileDataInfo.calibrationData[gFileDataInfo.calibrationDataSize++] = File_CharConvertToHex(lineString[x*2 + 9]) * 0x10 + File_CharConvertToHex(lineString[x*2 + 10]);
+              }
+            }
+            if(PadLineFinded==0 && PadLineCheck==1)  /* if a pad line */
+            {
+              // // writeLineEx(newPage,4,"PadLineCheck is %d \n",PadLineCheck);
+              writeEx(newPage,4,"line num is %d \n",cnt);
+              writeEx(newPage,4,"lineString is %s \n",lineString);
+                /* save bytes num to calculate the BlockEndNum */
+              {
+                gFileDataInfo.appCodeBytesEndNum=gFileDataInfo.appCodeSize;
+              }
+              writeEx(newPage,4,"appCodeBytesEndNum is %d \n",gFileDataInfo.appCodeBytesEndNum);
+              PadLineFinded=1;
+            }
+            
+            lastStartAddr = currentStartAddress;
+            lastLineByteLen = currentLineByteLen;
+            break;
+            
+          case 0x01:
+            /* file block end */
+            break;
+            
+          case 0x02:
+            offsetAddr = File_CharConvertToHex(lineString[9]) * 0x1000 + File_CharConvertToHex(lineString[10]) * 0x100 + 
+                               File_CharConvertToHex(lineString[11]) * 0x10 + File_CharConvertToHex(lineString[12]);
+            
+            offsetAddr = (offsetAddr << 4);
+            break;
+            
+          case 0x03:
+            break;
+            
+          case 0x04:
+            offsetAddr = File_CharConvertToHex(lineString[9]) * 0x1000 + File_CharConvertToHex(lineString[10]) * 0x100 + 
+                               File_CharConvertToHex(lineString[11]) * 0x10 + File_CharConvertToHex(lineString[12]);
+            
+            offsetAddr = (offsetAddr << 16);
+            break;
+            
+          default:
+            break;
+        }
+      }
+      else
+      {
+        //  // Display_OutputView("当前读取的文件格式不是hex规范定义的！");
+        readErrSt = 1;
+      }
+    }
+     
+    fileClose(fileHandle);
+  }
+  
+  return readErrSt;
+}
+
+byte File_BinFileRead(enum E_PgmObject pgmObject,char filePath[])
+{
+  dword fileHandle;
+  byte readErrSt = 0;
+  
+#if 0 
+  fileHandle = openFileRead(filePath, 1);
+  if(fileHandle != 0)
+  {
+    /* Filled the local data buffer with 0xFF */
+    if(pgmObject == E_PGM_OBJECT_FLASH_DRIVER)
+    {
+      long i = 0, dataBufferSize = 0;
+      
+      gFileDataInfo.flashDrvStartAddr = 0;
+      gFileDataInfo.flashDrvSize = 0;
+      dataBufferSize = elCount(gFileDataInfo.flashDrvData);
+      
+      for(i = 0; i< dataBufferSize; i++)
+      {
+        gFileDataInfo.flashDrvData[i] = 0xFF;
+      }
+    }
+    else if(pgmObject == E_PGM_OBJECT_APP)
+    {
+      long i = 0, dataBufferSize = 0;
+      
+      gFileDataInfo.appCodeStartAddr = 0;
+      gFileDataInfo.appCodeSize = 0;
+      dataBufferSize = elCount(gFileDataInfo.appCodeData);
+      
+      for(i = 0; i< dataBufferSize; i++)
+      {
+        gFileDataInfo.appCodeData[i] = 0xFF;
+      }
+    }
+    else
+    {
+      long i = 0, dataBufferSize = 0;
+      
+      gFileDataInfo.calibrationDataStartAddr = 0;
+      gFileDataInfo.calibrationDataSize = 0;
+      dataBufferSize = elCount(gFileDataInfo.calibrationData);
+      
+      for(i = 0; i< dataBufferSize; i++)
+      {
+        gFileDataInfo.calibrationData[i] = 0xFF;
+      }
+    }
+    
+    if(pgmObject == E_PGM_OBJECT_FLASH_DRIVER)
+    {
+      gFileDataInfo.flashDrvSize = 
+      fileGetBinaryBlock(gFileDataInfo.flashDrvData,elcount(gFileDataInfo.flashDrvData),fileHandle);
+    }
+    else if(pgmObject == E_PGM_OBJECT_APP)
+    {
+      gFileDataInfo.appCodeSize = 
+      fileGetBinaryBlock(gFileDataInfo.flashDrvData,elcount(gFileDataInfo.appCodeData),fileHandle);
+    }
+    else
+    {
+      gFileDataInfo.calibrationDataSize = 
+      fileGetBinaryBlock(gFileDataInfo.flashDrvData,elcount(gFileDataInfo.calibrationData),fileHandle);
+    }
+    
+    fileClose(fileHandle);
+  }
+  
+#endif
+  return readErrSt;
+} 
+
+byte File_ParseCode(enum E_PgmObject pgmObject, enum E_FileType fileType, char filePath[])
+{
+  byte opSt = 0;
+  
+  dword fileHandle;
+  
+  switch(fileType)
+  {
+    case E_FILE_TYPE_SX:
+      opSt = File_SxFileRead(pgmObject,filePath);
+      break;
+      
+    case E_FILE_TYPE_HEX:
+      opSt = File_HexFileRead(pgmObject,filePath);
+      break;
+      
+    case E_FILE_TYPE_BIN:
+      opSt = File_BinFileRead(pgmObject,filePath);
+      break;
+      
+    default:
+      fileHandle = 0;
+      break;
+  }
+  
+  return opSt;
+}
+
+byte File_FlashDriverScan(void)
+{
+  byte readAction = 0;
+  enum E_FileType fileType;
+  sysvarString *pFilePath;
+  char filePathChar[200];
+  long copyBytes = 0;
+  
+  readAction = 0;
+  pFilePath = sysvar::File_Path::file_flashDriverPath;
+  copyBytes = sysGetVariableString(pFilePath, filePathChar,200);
+  fileType = File_JudgeFileType(filePathChar);
+  //  // Display_OutputView("加载flash driver......");
+  if(fileType != E_FILE_TYPE_NONE)
+  {
+    if(File_ParseCode(E_PGM_OBJECT_FLASH_DRIVER, fileType, filePathChar) == 0)
+    {
+      File_ParseCode(E_PGM_OBJECT_FLASH_DRIVER, fileType, filePathChar);
+      /* Calculate data crc */
+      //  // Display_OutputView("加载flash driver成功!");
+    }
+    else
+    {
+      //  // Display_OutputView("加载flash driver失败!");
+    }
+    
+    readAction = 1;
+  }
+  else
+  {
+    //  // Display_OutputView("加载flash driver失败!");
+    readAction = 0;
+  }
+  
+  return readAction;
+}
+
+byte File_AppDataScan(void)
+{
+  byte readAction = 0;
+  enum E_FileType fileType;
+  sysvarString *pFilePath;
+  char filePathChar[200];
+  long copyBytes = 0;
+  
+  readAction = 0;
+  pFilePath = sysvar::File_Path::file_appCodePath;
+  copyBytes = sysGetVariableString(pFilePath, filePathChar,200);
+  fileType = File_JudgeFileType(filePathChar);
+  /* Calculate data crc */
+    
+    
+  //  // Display_OutputView("加载App code......");
+  if(fileType != E_FILE_TYPE_NONE)
+  {
+    File_ParseCode(E_PGM_OBJECT_APP, fileType, filePathChar);
+    //  // Display_OutputView("加载App code成功!");
+    readAction = 1;
+  }
+  else
+  {
+    //  // Display_OutputView("加载App code失败!");
+    readAction = 0;
+  }
+  
+  return readAction;
+}
+
+
+

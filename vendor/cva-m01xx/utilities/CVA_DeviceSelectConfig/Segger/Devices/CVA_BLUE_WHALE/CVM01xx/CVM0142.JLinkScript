@@ -1,0 +1,171 @@
+/*********************************************************************
+*
+*       Constants, fixed
+*
+**********************************************************************
+*/
+//
+// Registers (ARM)
+//
+__constant U32 _AIRCR_ADDR         = 0xE000ED0C; // Application Interrupt and Reset Control Register
+__constant U32 _DHCSR_ADDR         = 0xE000EDF0; // Debug Halting Control and Status Register
+__constant U32 _DEMCR_ADDR         = 0xE000EDFC; // Debug Exception and Monitor Control Register
+__constant U32 _FPCTRL_ADDR        = 0xE0002000;
+
+//
+// Bits & Shifts (ARM)
+//
+__constant U32 _DP_CTRL_STAT_BIT_STICKYERR = (1 <<  5);
+
+__constant U32 _DHCSR_DBGKEY               = (0xA05F << 16);
+__constant U32 _DHCSR_C_DEBUGEN            = (1 <<  0);
+__constant U32 _DHCSR_C_HALT               = (1 <<  1);
+__constant U32 _DHCSR_S_HALT               = (1 << 17);
+__constant U32 _DHCSR_S_RESET_ST           = (1 << 25);
+
+__constant U32 _DEMCR_VC_CORERESET         = (1 <<  0);
+__constant U32 _DEMCR_TRCENA               = (1 << 24);
+
+__constant U32 _AIRCR_VECTKEY              = (0x05FA << 16);
+__constant U32 _AIRCR_SYSRESETREQ          = (1 <<  2);
+
+__constant U32 _FPCTRL_KEY                 = (1 <<  1);
+__constant U32 _FPCTRL_BPEN                = (1 <<  0);
+/*********************************************************************
+*
+*       Constants, configurable
+*
+**********************************************************************
+*/
+
+__constant U32 _DEF_BUSY_TIMEOUT = 250;
+__constant U32 _DEF_WAITBOOT_TIME = 50; //25:fail;30:pass; 50-30: for safe 20ms-buffer reserved
+
+/*********************************************************************
+*
+*       Static code
+*
+**********************************************************************
+*/
+
+
+/*********************************************************************
+*
+*       Global functions
+*
+**********************************************************************
+*/
+
+int HandleBeforeFlashProg(void) {
+  U32 reg;
+
+  /* Initial SRAML and SRAMU */
+  reg = JLINK_MEM_ReadU32(0x4005F004);
+  reg = reg | 0x0C;
+  JLINK_MEM_WriteU32(0x4005F004, reg);
+
+  return 0;
+}
+
+/*********************************************************************
+*
+*       ResetTarget()
+*
+*  Function description
+*    Replaces reset strategies of DLL. No matter what reset type is selected in the DLL, if this function is present, it will be called instead of the DLL internal reset.
+*
+*  Notes
+*    (1) DLL expects target CPU to be halted / in debug mode, when leaving this function
+*    (2) May use MEM_ API functions
+*/
+int ResetTarget(void) {
+  int t;
+  int r;
+  U32 v;
+
+  U32 boot_done;
+
+  JLINK_SYS_Report("Reset: Halt core after reset via DEMCR.VC_CORERESET.");
+
+  JLINK_MEM_WriteU32(_DHCSR_ADDR, (_DHCSR_DBGKEY | _DHCSR_C_HALT | _DHCSR_C_DEBUGEN)); // Halt the CPU
+  JLINK_MEM_WriteU32(_FPCTRL_ADDR, _FPCTRL_KEY); 
+  JLINK_MEM_WriteU32(_DEMCR_ADDR, (_DEMCR_VC_CORERESET | _DEMCR_TRCENA));              // Set vector catch on reset (to halt the CPU immediately after reset)
+
+  JLINK_SYS_Report("Reset: Reset device via AIRCR.SYSRESETREQ.");
+  JLINK_MEM_WriteU32(_AIRCR_ADDR, (_AIRCR_VECTKEY | _AIRCR_SYSRESETREQ));      //set sysreset, supposed CPU will be halted at this sysreset
+  JLINK_SYS_Sleep(2);                                                          //give the target some time to reset and halt
+  JLINK_MEM_WriteU32(_DEMCR_ADDR, (_DEMCR_VC_CORERESET | _DEMCR_TRCENA));      //set vector catch on bootdone-reset
+
+  v  = JLINK_MEM_ReadU32(_FPCTRL_ADDR);
+  v &= _FPCTRL_BPEN;
+  if(v)
+  {
+    //JLINK_SYS_Report("Reset: Breakpoint enabled \n");
+    JLINK_MEM_WriteU32(_FPCTRL_ADDR,_FPCTRL_KEY); 
+  }
+
+  JLINK_MEM_WriteU32(_DHCSR_ADDR, (_DHCSR_DBGKEY | _DHCSR_C_DEBUGEN));         //clear sysreset-halt, CPU will run until bootdone and be halted at bootdone-reset
+  JLINK_SYS_Report("Reset: CLEAR CPU HALT.\n");
+
+  t = JLINK_GetTime() + _DEF_WAITBOOT_TIME;
+  do {
+    if ((t - JLINK_GetTime()) < 0) {
+      JLINK_SYS_Report("Reset: Waiting for bootcode done.\n");
+      break;
+    }
+  } while (1);
+
+  t = JLINK_GetTime() + _DEF_BUSY_TIMEOUT;
+  boot_done = JLINK_MEM_ReadU32(0x4007f104);
+  while(boot_done != 0) {
+    JLINK_MEM_WriteU32(_DHCSR_ADDR, (_DHCSR_DBGKEY | _DHCSR_C_DEBUGEN));
+    JLINK_SYS_Sleep(2);
+    JLINK_SYS_Report("Reset: WARNING: NOT BOOTDONE \n");
+
+    if ((t - JLINK_GetTime()) < 0) {
+      JLINK_MEM_WriteU32(0x4007f088, 0x55993721);
+      JLINK_MEM_WriteU32(0x4007f100, 0x3965c471);
+      JLINK_SYS_Report("Reset:WARNING: FORCED BOOTDONE \n");
+      break;
+    }
+    boot_done = JLINK_MEM_ReadU32(0x4007f104); 
+  }
+
+  //
+  // Wait until S_RESET_ST is set
+  //
+  //t = JLINK_GetTime() + _DEF_BUSY_TIMEOUT;
+  //do {
+  //  v  = JLINK_MEM_ReadU32(_DHCSR_ADDR);
+  //  v &= _DHCSR_S_RESET_ST;
+  //  if (v) {
+  //   break;
+  // }
+  // if ((t - JLINK_GetTime()) < 0) {
+  //   JLINK_SYS_Report("Reset: CPU may not have been reset (DHCSR.S_RESET_ST never gets set).");
+  //   return -1;
+  //  }
+  //} while (1);
+
+  //
+  // Wait until S_RESET_ST is cleared
+  //
+  t = JLINK_GetTime() + _DEF_BUSY_TIMEOUT;
+  do {
+    v  = JLINK_MEM_ReadU32(_DHCSR_ADDR); //reset flag(_DHCSR_S_RESET_ST) cleared to 0 on this read
+    v &= _DHCSR_S_RESET_ST;
+    if (v == 0) {
+      break;
+    }
+    if ((t - JLINK_GetTime()) < 0) {
+      JLINK_SYS_Report("Reset: S_RESET_ST never gets cleared. CPU seems to be kept in reset forever.");
+      return -1;
+    }
+  } while (1);
+  //
+  // Make sure we clear the vector catch we have set before
+  //
+  JLINK_MEM_WriteU32(_DEMCR_ADDR, (0x0 | _DEMCR_TRCENA));
+
+  return 0;
+}

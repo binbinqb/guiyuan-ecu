@@ -1,0 +1,460 @@
+/*@!Encoding:1252*/
+includes
+{
+
+}
+
+variables
+{
+}
+
+
+void Uds_DiagSessionExtendRequest(void)
+{
+  byte txLen = 0;
+  byte txBuffer[8];
+   
+  txLen = 0;
+  txBuffer[txLen++] = 0x10;
+  txBuffer[txLen++] = 0x03;
+  
+  // CanTp_TxReq(txBuffer,txLen);
+  LinTp_TxReq(txBuffer,txLen);
+}
+
+void Uds_DiagTestPresent(void)
+{
+  byte txLen = 0;
+  byte txBuffer[8];
+   
+  txLen = 0;
+  txBuffer[txLen++] = 0x3e;
+  txBuffer[txLen++] = 0x00;
+  // write("Uds_DiagTestPresent ");
+  // CanTp_TxReq(txBuffer,txLen);
+  LinTp_TxReq(txBuffer,txLen);
+  // write("Uds_DiagTestPresent LinTp_TxReq");
+}
+
+void Uds_DiagDisableDtcRequest(void)
+{
+  byte txLen = 0;
+  byte txBuffer[8];
+   
+  txLen = 0;
+  txBuffer[txLen++] = 0x85;
+  txBuffer[txLen++] = 0x02;
+  
+  // CanTp_TxReq(txBuffer,txLen);
+  LinTp_TxReq(txBuffer,txLen);
+}
+
+void Uds_DiagDisableComRequest(void)
+{
+  byte txLen = 0;
+  byte txBuffer[8];
+   
+  txLen = 0;
+  txBuffer[txLen++] = 0x28;
+  txBuffer[txLen++] = 0x03;
+  txBuffer[txLen++] = 0x03;
+  // CanTp_TxReq(txBuffer,txLen);
+  LinTp_TxReq(txBuffer,txLen);
+}
+
+void Uds_DiagSecuritySeedRequest(void)
+{
+  byte txLen = 0;
+  byte txBuffer[8];
+   
+  txLen = 0;
+  txBuffer[txLen++] = 0x27;
+  txBuffer[txLen++] = 0x01;
+  
+  // CanTp_TxReq(txBuffer,txLen);
+  LinTp_TxReq(txBuffer,txLen);
+}
+
+void Uds_DiagSecurityKeyCalculate(byte seed[], byte securityKey[])
+{
+  securityKey[0] = 0x01;
+  securityKey[1] = 0x02;
+  securityKey[2] = 0x03;
+  securityKey[3] = 0x04;
+}
+
+void Uds_DiagSecurityKeyConfirmRequest(void)
+{
+  byte txLen = 0;
+  byte txBuffer[8];
+   
+  txLen = 0;
+  /* Calculate security */
+  txBuffer[txLen++] = 0x27;
+  txBuffer[txLen++] = 0x02;
+  Uds_DiagSecurityKeyCalculate(udsInfo.seed, udsInfo.securityKey);
+  txBuffer[txLen++] = udsInfo.securityKey[0];
+  txBuffer[txLen++] = udsInfo.securityKey[1];
+  txBuffer[txLen++] = udsInfo.securityKey[2];
+  txBuffer[txLen++] = udsInfo.securityKey[3];
+  
+  // CanTp_TxReq(txBuffer,txLen);
+  LinTp_TxReq(txBuffer,txLen);
+}
+
+void Uds_DiagSessionPgmRequest(void)
+{
+  byte txLen;
+  byte txBuffer[8];
+  
+  txLen = 0;
+  txBuffer[txLen++] = 0x10;
+  txBuffer[txLen++] = 0x02;
+  
+  // CanTp_TxReq(txBuffer,txLen); 
+  LinTp_TxReq(txBuffer,txLen);
+  
+}
+
+void Uds_DiagRoutineStartErase(void)
+{
+  byte txLen = 0;
+  byte txBuffer[13];
+  
+  udsInfo.waitForResponseTimeCnt = 0;
+   
+  txLen = 0;
+  txBuffer[txLen++] = 0x31;
+  txBuffer[txLen++] = 0x01;
+  txBuffer[txLen++] = ((sidEraseReq >> 8) & 0xFF);
+  txBuffer[txLen++] = ((sidEraseReq >> 0) & 0xFF);
+  txBuffer[txLen++] = 0x44;
+  
+  if(gBootCb.pgmObject == E_PGM_OBJECT_FLASH_DRIVER)
+  {
+    gBootCb.pgmInfo.pgmStartAddr = gFileDataInfo.flashDrvStartAddr;
+    gBootCb.pgmInfo.pgmSize = gFileDataInfo.flashDrvSize;
+  }
+  else if(gBootCb.pgmObject == E_PGM_OBJECT_APP)
+  {
+    gBootCb.pgmInfo.pgmStartAddr = gFileDataInfo.appCodeStartAddr;
+    gBootCb.pgmInfo.pgmSize = gFileDataInfo.appCodeSize;
+  }
+  else if(gBootCb.pgmObject == E_PGM_OBJECT_DATA)
+  {
+    gBootCb.pgmInfo.pgmStartAddr = gFileDataInfo.calibrationDataStartAddr;
+    gBootCb.pgmInfo.pgmSize = gFileDataInfo.calibrationDataSize;
+  }
+  
+  txBuffer[txLen++] = ((gBootCb.pgmInfo.pgmStartAddr >> 24) & 0xFF);
+  txBuffer[txLen++] = ((gBootCb.pgmInfo.pgmStartAddr >> 16) & 0xFF);
+  txBuffer[txLen++] = ((gBootCb.pgmInfo.pgmStartAddr >> 8) & 0xFF);
+  txBuffer[txLen++] = ((gBootCb.pgmInfo.pgmStartAddr >> 0) & 0xFF);
+
+  txBuffer[txLen++] = ((gBootCb.pgmInfo.pgmSize >> 24) & 0xFF);
+  txBuffer[txLen++] = ((gBootCb.pgmInfo.pgmSize >> 16) & 0xFF);
+  txBuffer[txLen++] = ((gBootCb.pgmInfo.pgmSize >> 8) & 0xFF);
+  txBuffer[txLen++] = ((gBootCb.pgmInfo.pgmSize >> 0) & 0xFF);
+  // CanTp_TxReq(txBuffer,txLen);  
+  LinTp_TxReq(txBuffer,txLen);
+}
+
+void Uds_DiagRoutineResultErase(void)
+{
+  byte txLen = 0;
+  byte txBuffer[13];
+  
+  /* wait for the max value if no response */
+  cmdPollingCnt = 1000; 
+  txLen = 0;
+  udsInfo.waitForResponseTimeCnt = 0;
+  
+  txBuffer[txLen++] = 0x31;
+  txBuffer[txLen++] = 0x03;
+  txBuffer[txLen++] = ((sidEraseReq >> 8) & 0xFF);
+  txBuffer[txLen++] = ((sidEraseReq >> 0) & 0xFF);
+  
+  // CanTp_TxReq(txBuffer,txLen);
+  LinTp_TxReq(txBuffer,txLen);  
+}
+
+void Uds_DiagDownloadRequest(void)
+{
+  byte txLen = 0;
+  byte txBuffer[11];
+   
+  txLen = 0;
+  gBootCb.pgmInfo.pgmSn = 1;
+  gBootCb.pgmInfo.pgmCnt = 0;
+  gBootCb.pgmInfo.pgmBlockSize = 0;
+  txBuffer[txLen++] = 0x34;
+  txBuffer[txLen++] = 0x00;
+  txBuffer[txLen++] = 0x44;
+  if(gBootCb.pgmObject == E_PGM_OBJECT_FLASH_DRIVER)
+  {
+    gBootCb.pgmInfo.pgmStartAddr = gFileDataInfo.flashDrvStartAddr;
+    gBootCb.pgmInfo.pgmSize = gFileDataInfo.flashDrvSize;
+  }
+  else if(gBootCb.pgmObject == E_PGM_OBJECT_APP)
+  {
+    gBootCb.pgmInfo.pgmStartAddr = gFileDataInfo.appCodeStartAddr;
+    // gBootCb.pgmInfo.pgmSize = gFileDataInfo.appCodeSize;
+    gBootCb.pgmInfo.pgmSize = gFileDataInfo.appCodeBytesEndNum; /* Only usefull data */
+  }
+  else if(gBootCb.pgmObject == E_PGM_OBJECT_DATA)
+  {
+    gBootCb.pgmInfo.pgmStartAddr = gFileDataInfo.calibrationDataStartAddr;
+    gBootCb.pgmInfo.pgmSize = gFileDataInfo.calibrationDataSize;
+  }
+  
+  txBuffer[txLen++] = ((gBootCb.pgmInfo.pgmStartAddr >> 24) & 0xFF);
+  txBuffer[txLen++] = ((gBootCb.pgmInfo.pgmStartAddr >> 16) & 0xFF);
+  txBuffer[txLen++] = ((gBootCb.pgmInfo.pgmStartAddr >> 8) & 0xFF);
+  txBuffer[txLen++] = ((gBootCb.pgmInfo.pgmStartAddr >> 0) & 0xFF);
+
+  txBuffer[txLen++] = ((gBootCb.pgmInfo.pgmSize >> 24) & 0xFF);
+  txBuffer[txLen++] = ((gBootCb.pgmInfo.pgmSize >> 16) & 0xFF);
+  txBuffer[txLen++] = ((gBootCb.pgmInfo.pgmSize >> 8) & 0xFF);
+  txBuffer[txLen++] = ((gBootCb.pgmInfo.pgmSize >> 0) & 0xFF);
+  // CanTp_TxReq(txBuffer,txLen); 
+  LinTp_TxReq(txBuffer,txLen);
+}
+
+void Uds_DiagDownloadRequest_CRCAddr(void)
+{
+  byte txLen = 0;
+  byte txBuffer[11];
+   
+  txLen = 0;
+  gBootCb.pgmInfo.pgmSn = 1;
+  // gBootCb.pgmInfo.pgmCnt = 0;
+  // gBootCb.pgmInfo.pgmBlockSize = 0;
+  txBuffer[txLen++] = 0x34;
+  txBuffer[txLen++] = 0x00;
+  txBuffer[txLen++] = 0x44;
+
+  gBootCb.pgmInfo.pgmStartAddr = AppCrcEndAddr-AppBlockSize+1;
+  gBootCb.pgmInfo.pgmSize = AppBlockSize;
+  /* appCodeSize is 0xFFFFF */
+  gBootCb.pgmInfo.pgmCnt =gFileDataInfo.appCodeSize- gBootCb.pgmInfo.pgmBlockSize;
+
+  txBuffer[txLen++] = ((gBootCb.pgmInfo.pgmStartAddr >> 24) & 0xFF);
+  txBuffer[txLen++] = ((gBootCb.pgmInfo.pgmStartAddr >> 16) & 0xFF);
+  txBuffer[txLen++] = ((gBootCb.pgmInfo.pgmStartAddr >> 8) & 0xFF);
+  txBuffer[txLen++] = ((gBootCb.pgmInfo.pgmStartAddr >> 0) & 0xFF);
+
+  txBuffer[txLen++] = ((gBootCb.pgmInfo.pgmSize >> 24) & 0xFF);
+  txBuffer[txLen++] = ((gBootCb.pgmInfo.pgmSize >> 16) & 0xFF);
+  txBuffer[txLen++] = ((gBootCb.pgmInfo.pgmSize >> 8) & 0xFF);
+  txBuffer[txLen++] = ((gBootCb.pgmInfo.pgmSize >> 0) & 0xFF);
+  // CanTp_TxReq(txBuffer,txLen); 
+  LinTp_TxReq(txBuffer,txLen);
+}
+
+void Uds_DiagTransferExitRequest(void)
+{
+  byte txLen = 0;
+  byte txBuffer[8];
+   
+  txLen = 0;
+  txBuffer[txLen++] = 0x37;
+  
+  // CanTp_TxReq(txBuffer,txLen); 
+  LinTp_TxReq(txBuffer,txLen);
+}
+
+void Uds_DiagRoutineStartValidify(void)
+{
+  byte txLen = 0;
+  byte txBuffer[8];
+   
+  txLen = 0;
+  udsInfo.waitForResponseTimeCnt = 0;
+  udsInfo.routineResult = E_ROUTINE_RESULT_NONE;
+  txBuffer[txLen++] = 0x31;
+  txBuffer[txLen++] = 0x01;
+  txBuffer[txLen++] = ((sidDataValidity >> 8) & 0xFF);
+  txBuffer[txLen++] = ((sidDataValidity >> 0) & 0xFF);
+  
+  // CanTp_TxReq(txBuffer,txLen); 
+  LinTp_TxReq(txBuffer,txLen);
+}
+
+void Uds_DiagRoutineResultValidify(void)
+{
+  byte txLen = 0;
+  byte txBuffer[8];
+  
+  /* wait for the max value if no response */
+  cmdPollingCnt = 1000; 
+  txLen = 0;
+  udsInfo.waitForResponseTimeCnt = 0;
+  udsInfo.routineResult = E_ROUTINE_RESULT_NONE;
+  txBuffer[txLen++] = 0x31;
+  txBuffer[txLen++] = 0x03;
+  txBuffer[txLen++] = ((sidDataValidity >> 8) & 0xFF);
+  txBuffer[txLen++] = ((sidDataValidity >> 0) & 0xFF);
+  
+  // CanTp_TxReq(txBuffer,txLen); 
+  LinTp_TxReq(txBuffer,txLen);
+}
+
+void Uds_DiagRoutineStartFlashDriverCheck(void)
+{
+  byte txLen = 0;
+  byte txBuffer[8];
+   
+  txLen = 0;
+  udsInfo.waitForResponseTimeCnt = 0;
+  udsInfo.routineResult = E_ROUTINE_RESULT_NONE;
+  txBuffer[txLen++] = 0x31;
+  txBuffer[txLen++] = 0x01;
+  txBuffer[txLen++] = ((sidFlashDriverCheck >> 8) & 0xFF);
+  txBuffer[txLen++] = ((sidFlashDriverCheck >> 0) & 0xFF);
+  
+  // CanTp_TxReq(txBuffer,txLen); 
+  LinTp_TxReq(txBuffer,txLen);
+}
+
+void Uds_DiagRoutineResultFlashDriverCheck(void)
+{
+  byte txLen = 0;
+  byte txBuffer[8];
+   
+  txLen = 0;
+  /* wait for the max value if no response */
+  cmdPollingCnt = 400;
+  udsInfo.waitForResponseTimeCnt = 0;
+  udsInfo.routineResult = E_ROUTINE_RESULT_NONE;
+  txBuffer[txLen++] = 0x31;
+  txBuffer[txLen++] = 0x03;
+  txBuffer[txLen++] = ((sidFlashDriverCheck >> 8) & 0xFF);
+  txBuffer[txLen++] = ((sidFlashDriverCheck >> 0) & 0xFF);
+  
+  // CanTp_TxReq(txBuffer,txLen); 
+  LinTp_TxReq(txBuffer,txLen);
+}
+
+void Uds_DiagRoutineStartVerifyIntegrity(void)
+{
+  byte txLen = 0;
+  byte txBuffer[8];
+   
+  txLen = 0;
+  udsInfo.waitForResponseTimeCnt = 0;
+  udsInfo.routineResult = E_ROUTINE_RESULT_NONE;
+  txBuffer[txLen++] = 0x31;
+  txBuffer[txLen++] = 0x01;
+  txBuffer[txLen++] = ((sidDataVerifyDependence >> 8) & 0xFF);
+  txBuffer[txLen++] = ((sidDataVerifyDependence >> 0) & 0xFF);
+  
+  // CanTp_TxReq(txBuffer,txLen);  
+  LinTp_TxReq(txBuffer,txLen);  
+  
+}
+
+void Uds_DiagRoutineResultVerifyIntegrity(void)
+{
+  byte txLen = 0;
+  byte txBuffer[8];
+  
+  /* wait for the max value if no response */
+  cmdPollingCnt = 400; 
+  txLen = 0;
+  udsInfo.waitForResponseTimeCnt = 0;
+  udsInfo.routineResult = E_ROUTINE_RESULT_NONE;
+  txBuffer[txLen++] = 0x31;
+  txBuffer[txLen++] = 0x03;
+  txBuffer[txLen++] = ((sidDataVerifyDependence >> 8) & 0xFF);
+  txBuffer[txLen++] = ((sidDataVerifyDependence >> 0) & 0xFF);
+  
+  // CanTp_TxReq(txBuffer,txLen);  
+  LinTp_TxReq(txBuffer,txLen);  
+}
+
+void Uds_DiagEcuResetRequest(void)
+{
+  byte txLen = 0;
+  byte txBuffer[8];
+   
+  txLen = 0;
+  txBuffer[txLen++] = 0x11;
+  txBuffer[txLen++] = 0x01;
+  
+  // CanTp_TxReq(txBuffer,txLen);  
+  LinTp_TxReq(txBuffer,txLen); 
+}
+
+void Uds_DiagTransferData(void)
+{
+ 
+   int txLen = 0, i = 0;
+   byte txBuffer[2064];
+   
+   txLen = 0;
+   txBuffer[txLen++] = 0x36;
+   txBuffer[txLen++] = gBootCb.pgmInfo.pgmSn++;
+   Display_OutputView("Uds_DiagTransferData start!");
+   if(gBootCb.pgmObject == E_PGM_OBJECT_FLASH_DRIVER)
+   {
+     for(i = 0; i< gBootCb.pgmInfo.pgmBlockSize;i++)
+     {
+       txBuffer[txLen++] = gFileDataInfo.flashDrvData[gBootCb.pgmInfo.pgmCnt++];
+     }
+   }
+   else if(gBootCb.pgmObject == E_PGM_OBJECT_APP)
+   {
+     for(i = 0; i< gBootCb.pgmInfo.pgmBlockSize;i++)
+     {
+       txBuffer[txLen++] = gFileDataInfo.appCodeData[gBootCb.pgmInfo.pgmCnt++];
+     }
+   }
+   else if(gBootCb.pgmObject == E_PGM_OBJECT_DATA)
+   {
+     for(i = 0; i< gBootCb.pgmInfo.pgmBlockSize;i++)
+     {
+       txBuffer[txLen++] = gFileDataInfo.calibrationData[gBootCb.pgmInfo.pgmCnt++];
+     }
+   }
+  gBootCb.pgmInfo.pgmSnEnd=gFileDataInfo.appCodeBytesEndNum/gBootCb.pgmInfo.pgmBlockSize+1;
+  // gBootCb.pgmInfo.pgmSnLast=gFileDataInfo.appCodeSize/gBootCb.pgmInfo.pgmBlockSize;
+  writeEx(newPage,4,"pgmSnEnd is %d\n",gBootCb.pgmInfo.pgmSnEnd);
+  if((gBootCb.pgmInfo.pgmSn-1)<=gBootCb.pgmInfo.pgmSnEnd)
+  {
+//   CanTp_TxReq(txBuffer,txLen);  
+    writeEx(newPage,4,"pgmSn-1 is %d\n",gBootCb.pgmInfo.pgmSn -1);
+    LinTp_TxReq(txBuffer,txLen);
+  }
+  else{
+    writeEx(newPage,4,"this is pad area \n");
+  }
+   Display_OutputView("Uds_DiagTransferData end!");
+}
+
+
+void Uds_DiagTransferData_CRCData(void)
+{
+ 
+   int txLen = 0, i = 0;
+   byte txBuffer[2064];
+   
+   txLen = 0;
+   txBuffer[txLen++] = 0x36;
+   txBuffer[txLen++] = gBootCb.pgmInfo.pgmSn++;
+   Display_OutputView("Uds_DiagTransferData start!");
+
+  for(i = 0; i< gBootCb.pgmInfo.pgmBlockSize;i++)
+    {
+      /* gBootCb.pgmInfo.pgmCnt =gFileDataInfo.appCodeSize- AppBlockSize; */
+      txBuffer[txLen++] = gFileDataInfo.appCodeData[gBootCb.pgmInfo.pgmCnt++];
+    }
+  {
+    // CanTp_TxReq(txBuffer,txLen);  
+    // writeEx(newPage,4,"pgmSn-1 is %d\n",gBootCb.pgmInfo.pgmSn -1);
+    writeEx(newPage,4,"this is crc area  \n");
+    LinTp_TxReq(txBuffer,txLen);
+  }
+
+   Display_OutputView("Uds_DiagTransferData end!");
+}
+

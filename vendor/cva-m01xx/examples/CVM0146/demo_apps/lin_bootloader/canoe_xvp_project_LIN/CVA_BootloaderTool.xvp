@@ -1,0 +1,141 @@
+<?xml version="1.0"?>
+<Panel Type="Vector.CANalyzer.Panels.PanelSerializer, Vector.CANalyzer.Panels.Serializer, Version=12.0.75.0, Culture=neutral, PublicKeyToken=null">
+  <Object Type="Vector.CANalyzer.Panels.Runtime.Panel, Vector.CANalyzer.Panels.Common, Version=12.0.75.0, Culture=neutral, PublicKeyToken=null" Name="Panel" Children="Controls" ControlName="CVA_BootloaderTool">
+    <Object Type="Vector.CANalyzer.Panels.Design.GroupBoxControl, Vector.CANalyzer.Panels.CommonControls, Version=12.0.75.0, Culture=neutral, PublicKeyToken=null" Name="GroupBoxControl2" Children="Controls" ControlName="Group Box 2">
+      <Object Type="Vector.CANalyzer.Panels.Design.TextBoxControl, Vector.CANalyzer.Panels.CommonControls, Version=12.0.75.0, Culture=neutral, PublicKeyToken=null" Name="TextBoxControl1" Children="Controls" ControlName="Input/Output Box">
+        <Property Name="Name">TextBoxControl1</Property>
+        <Property Name="Size">119, 21</Property>
+        <Property Name="Location">726, 132</Property>
+        <Property Name="AlarmUpperTextColor">WindowText</Property>
+        <Property Name="AlarmLowerBkgColor">Salmon</Property>
+        <Property Name="ValueDisplay">Hexadecimal</Property>
+        <Property Name="AlarmUpperBkgColor">IndianRed</Property>
+        <Property Name="AlarmLowerTextColor">WindowText</Property>
+        <Property Name="AlarmGeneralSettings">1;0;0;100</Property>
+        <Property Name="DisplayLabel">Left</Property>
+        <Property Name="DescriptionText">目标NAD：</Property>
+        <Property Name="DescriptionSize">60, 23</Property>
+        <Property Name="UsedValueTable">PhysicalValue</Property>
+        <Property Name="SymbolConfiguration">5;16;Settings;;;NADofSubNode;1;;;-1;;;</Property>
+        <Property Name="TabIndex">21</Property>
+      </Object>
+      <Object Type="Vector.CANalyzer.Panels.Design.ButtonControl, Vector.CANalyzer.Panels.CommonControls, Version=12.0.75.0, Culture=neutral, PublicKeyToken=null" Name="ButtonControl2" Children="Controls" ControlName="Btn_EmergeBoot">
+        <Property Name="Name">ButtonControl2</Property>
+        <Property Name="Size">108, 55</Property>
+        <Property Name="Location">596, 177</Property>
+        <Property Name="Font">SimSun, 12pt</Property>
+        <Property Name="Text">急救刷新</Property>
+        <Property Name="SymbolConfiguration">5;16;Button_Event;;;btn_EmergeBoot;1;;;-1;;;</Property>
+        <Property Name="TabIndex">13</Property>
+      </Object>
+      <Object Type="Vector.CANalyzer.Panels.Design.StaticTextControl, Vector.CANalyzer.Panels.CommonControls, Version=12.0.75.0, Culture=neutral, PublicKeyToken=null" Name="StaticTextControl5" Children="Controls" ControlName="Static Text 5">
+        <Property Name="Name">StaticTextControl5</Property>
+        <Property Name="Size">111, 26</Property>
+        <Property Name="Location">390, 193</Property>
+        <Property Name="Font">SimSun, 18pt</Property>
+        <Property Name="Text">RunState:</Property>
+      </Object>
+      <Object Type="Vector.CANalyzer.Panels.Design.StaticTextControl, Vector.CANalyzer.Panels.CommonControls, Version=12.0.75.0, Culture=neutral, PublicKeyToken=null" Name="StaticTextControl4" Children="Controls" ControlName="Static Text 4">
+        <Property Name="Name">StaticTextControl4</Property>
+        <Property Name="Size">100, 26</Property>
+        <Property Name="Location">5, 193</Property>
+        <Property Name="Font">SimSun, 18pt</Property>
+        <Property Name="Text">RunTime:</Property>
+      </Object>
+      <Object Type="Vector.CANalyzer.Panels.Design.LEDControl, Vector.CANalyzer.Panels.CommonControls, Version=12.0.75.0, Culture=neutral, PublicKeyToken=null" Name="LEDControl1" ControlName="Led_ResultDisplay">
+        <Property Name="Name">LEDControl1</Property>
+        <Property Name="Size">41, 48</Property>
+        <Property Name="Location">505, 184</Property>
+        <Property Name="UsedLEDColorOn">Green</Property>
+        <Property Name="UsedLEDColorOff">Red</Property>
+        <Property Name="SymbolConfiguration">5;16;Display_UI;;;led_ResultDisplay;1;;;-1;;;</Property>
+        <Property Name="TabIndex">7</Property>
+      </Object>
+      <Object Type="Vector.CANalyzer.Panels.Design.StaticTextControl, Vector.CANalyzer.Panels.CommonControls, Version=12.0.75.0, Culture=neutral, PublicKeyToken=null" Name="StaticTextControl3" Children="Controls" ControlName="Static Text 3">
+        <Property Name="Name">StaticTextControl3</Property>
+        <Property Name="Size">111, 26</Property>
+        <Property Name="Location">4, 132</Property>
+        <Property Name="Font">SimSun, 18pt</Property>
+        <Property Name="Text">Progress:</Property>
+      </Object>
+      <Object Type="Vector.CANalyzer.Panels.Design.StaticTextControl, Vector.CANalyzer.Panels.CommonControls, Version=12.0.75.0, Culture=neutral, PublicKeyToken=null" Name="StaticTextControl1" Children="Controls" ControlName="Static Text">
+        <Property Name="Name">StaticTextControl1</Property>
+        <Property Name="Size">145, 26</Property>
+        <Property Name="Location">4, 30</Property>
+        <Property Name="Font">SimSun, 18pt</Property>
+        <Property Name="Text">FlashDriver:</Property>
+      </Object>
+      <Object Type="Vector.CANalyzer.Panels.Design.PathControl, Vector.CANalyzer.Panels.CommonControls, Version=12.0.75.0, Culture=neutral, PublicKeyToken=null" Name="PathControl1" Children="Controls" ControlName="Path Dialog_FlashDriver">
+        <Property Name="Name">PathControl1</Property>
+        <Property Name="Size">711, 27</Property>
+        <Property Name="Location">153, 32</Property>
+        <Property Name="Font">SimSun, 12pt</Property>
+        <Property Name="SymbolConfiguration">5;16;File_Path;;;file_flashDriverPath;4;;;-1;;;</Property>
+        <Property Name="TabIndex">2</Property>
+      </Object>
+      <Object Type="Vector.CANalyzer.Panels.Design.ProgressBarControl, Vector.CANalyzer.Panels.CommonControls, Version=12.0.75.0, Culture=neutral, PublicKeyToken=null" Name="ProgressBarControl1" Children="Controls" ControlName="Progress Bar_Bootloader">
+        <Property Name="Name">ProgressBarControl1</Property>
+        <Property Name="Size">551, 28</Property>
+        <Property Name="Location">153, 132</Property>
+        <Property Name="OriginValue">0</Property>
+        <Property Name="ValueFont">SimSun, 12pt</Property>
+        <Property Name="DecimalPlaces">0</Property>
+        <Property Name="ValueSize">28, 24</Property>
+        <Property Name="SymbolConfiguration">5;16;Display_UI;;;pgb_BootProcess;1;;;-1;;;</Property>
+      </Object>
+      <Object Type="Vector.CANalyzer.Panels.Design.LCDControl, Vector.CANalyzer.Panels.CommonControls, Version=12.0.75.0, Culture=neutral, PublicKeyToken=null" Name="LCDControl1" ControlName="Lcd_DisplayTime">
+        <Property Name="Name">LCDControl1</Property>
+        <Property Name="Size">217, 50</Property>
+        <Property Name="Location">153, 183</Property>
+        <Property Name="DecimalPlaces">0</Property>
+        <Property Name="SymbolConfiguration">5;16;Display_UI;;;lcd_TimeRunningCnt;1;;;-1;;;</Property>
+      </Object>
+      <Object Type="Vector.CANalyzer.Panels.Design.ButtonControl, Vector.CANalyzer.Panels.CommonControls, Version=12.0.75.0, Culture=neutral, PublicKeyToken=null" Name="ButtonControl1" Children="Controls" ControlName="Btn_Download">
+        <Property Name="Name">ButtonControl1</Property>
+        <Property Name="Size">108, 55</Property>
+        <Property Name="Location">737, 177</Property>
+        <Property Name="Font">SimSun, 12pt</Property>
+        <Property Name="Text">Download</Property>
+        <Property Name="SymbolConfiguration">5;16;Button_Event;;;btn_StartBootloader;1;;;-1;;;</Property>
+        <Property Name="TabIndex">4</Property>
+      </Object>
+      <Object Type="Vector.CANalyzer.Panels.Design.StaticTextControl, Vector.CANalyzer.Panels.CommonControls, Version=12.0.75.0, Culture=neutral, PublicKeyToken=null" Name="StaticTextControl2" Children="Controls" ControlName="Static Text 2">
+        <Property Name="Name">StaticTextControl2</Property>
+        <Property Name="Size">100, 26</Property>
+        <Property Name="Location">4, 79</Property>
+        <Property Name="Font">SimSun, 18pt</Property>
+        <Property Name="Text">AppCode:</Property>
+      </Object>
+      <Object Type="Vector.CANalyzer.Panels.Design.PathControl, Vector.CANalyzer.Panels.CommonControls, Version=12.0.75.0, Culture=neutral, PublicKeyToken=null" Name="PathControl2" Children="Controls" ControlName="Path Dialog AppCode">
+        <Property Name="Name">PathControl2</Property>
+        <Property Name="Size">711, 27</Property>
+        <Property Name="Location">153, 80</Property>
+        <Property Name="Font">SimSun, 12pt</Property>
+        <Property Name="SymbolConfiguration">5;16;File_Path;;;file_appCodePath;4;;;-1;;;</Property>
+        <Property Name="TabIndex">3</Property>
+      </Object>
+      <Property Name="Name">GroupBoxControl2</Property>
+      <Property Name="Size">876, 246</Property>
+      <Property Name="Location">5, 17</Property>
+      <Property Name="Text">Handler</Property>
+      <Property Name="TabIndex">9</Property>
+    </Object>
+    <Object Type="Vector.CANalyzer.Panels.Design.GroupBoxControl, Vector.CANalyzer.Panels.CommonControls, Version=12.0.75.0, Culture=neutral, PublicKeyToken=null" Name="GroupBoxControl1" Children="Controls" ControlName="Group Box">
+      <Object Type="Vector.CANalyzer.Panels.Design.CAPLOutputViewControl, Vector.CANalyzer.Panels.CommonControls, Version=12.0.75.0, Culture=neutral, PublicKeyToken=null" Name="CAPLOutputViewControl1" Children="Controls" ControlName="CAPL Output View_Trace">
+        <Property Name="Name">CAPLOutputViewControl1</Property>
+        <Property Name="Size">867, 414</Property>
+        <Property Name="Location">4, 21</Property>
+        <Property Name="BoxBackgroundColor">White</Property>
+        <Property Name="TabIndex">8</Property>
+      </Object>
+      <Property Name="Name">GroupBoxControl1</Property>
+      <Property Name="Size">876, 440</Property>
+      <Property Name="Location">5, 269</Property>
+      <Property Name="Text">DataTrace</Property>
+      <Property Name="TabIndex">9</Property>
+    </Object>
+    <Property Name="Name">Panel</Property>
+    <Property Name="Size">886, 718</Property>
+    <Property Name="BackColor">White</Property>
+  </Object>
+</Panel>

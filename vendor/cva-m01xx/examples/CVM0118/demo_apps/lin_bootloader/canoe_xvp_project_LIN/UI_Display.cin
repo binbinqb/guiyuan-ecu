@@ -1,0 +1,63 @@
+/*@!Encoding:936*/
+includes
+{
+    
+}
+
+variables
+{
+  enum Led_RGBType
+  {
+      LED_RGB_RED = 0x00,
+      LED_RGB_GREEN,
+      LED_RGB_BLUE,
+      LED_RGB_YELLOW
+  };
+}
+
+void Display_LedUpdate(enum Led_RGBType rgb)
+{
+    @Display_UI::led_ResultDisplay = rgb;
+}
+
+void Display_UpdateProgress(byte progress)
+{
+    @Display_UI::pgb_BootProcess = progress;
+}
+
+void Display_UpdateRunTime(int runTime)
+{
+    @Display_UI::lcd_TimeRunningCnt += runTime;
+}
+
+void Display_OutputStringView(char str[])
+{
+    putValueToControl("CVA_BootloaderTool","CAPL Output View_Trace", str);
+    putValueToControl("CVA_BootloaderTool","CAPL Output View_Trace", "\r");
+}
+
+void Display_OutputHexView(long value)
+{
+    putValueToControl("CVA_BootloaderTool","CAPL Output View_Trace", "µ±Ç°Value: ");
+    putValueToControl("CVA_BootloaderTool","CAPL Output View_Trace", value, 0, 1);
+    putValueToControl("CVA_BootloaderTool","CAPL Output View_Trace", "\r");
+}
+
+void Display_DebugWatchVar(long info)
+{
+    write("Watch Value: %02x", info);
+}
+
+void Display_DebugInfo(char str[])
+{
+    write("Info Value: %s", str);
+}
+
+void Display_ClearAll(void)
+{
+    /*Clear output view control */
+    DeleteControlContent("CVA_BootloaderTool","CAPL Output View_Trace");
+    @Display_UI::pgb_BootProcess = 0;
+    @Display_UI::lcd_TimeRunningCnt = 0;
+    @Display_UI::led_ResultDisplay = 0;
+}

@@ -1,0 +1,20 @@
+var searchData=
+[
+  ['edmadrv_5farbitration_5ffixed_5fpriority_0',['EDMADRV_ARBITRATION_FIXED_PRIORITY',['../group__edma__drv.html#ggad288da60b6bf64ab0883334e3780a123aa7d2bcc2a1f3aaa29b24a8efcf9037cb',1,'edma_drv.h']]],
+  ['edmadrv_5farbitration_5fround_5frobin_1',['EDMADRV_ARBITRATION_ROUND_ROBIN',['../group__edma__drv.html#ggad288da60b6bf64ab0883334e3780a123a3277cbad0376f17c4e020aeb6aaa385e',1,'edma_drv.h']]],
+  ['edmadrv_5fchn_5ferr_5fint_2',['EDMADRV_CHN_ERR_INT',['../group__edma__drv.html#gga0e5f09f517a216d3b000a1a8f4b6f037aadd686a72fb175877e5539f6f3a0fa61',1,'edma_drv.h']]],
+  ['edmadrv_5fchn_5fhalf_5fmajor_5floop_5fint_3',['EDMADRV_CHN_HALF_MAJOR_LOOP_INT',['../group__edma__drv.html#gga0e5f09f517a216d3b000a1a8f4b6f037af70e74198fc6e7d5e1fbc149dc634e44',1,'edma_drv.h']]],
+  ['edmadrv_5fchn_5fmajor_5floop_5fint_4',['EDMADRV_CHN_MAJOR_LOOP_INT',['../group__edma__drv.html#gga0e5f09f517a216d3b000a1a8f4b6f037af3726d5d2b90190ae02ed1c9ed81e374',1,'edma_drv.h']]],
+  ['edmadrv_5ftransfer_5fmem2mem_5',['EDMADRV_TRANSFER_MEM2MEM',['../group__edma__drv.html#gga4384e5dfb01afbdcddce88e4e4710348add67c08a7400a8312f43b823ec887d1d',1,'edma_drv.h']]],
+  ['edmadrv_5ftransfer_5fmem2periph_6',['EDMADRV_TRANSFER_MEM2PERIPH',['../group__edma__drv.html#gga4384e5dfb01afbdcddce88e4e4710348a20aa67e4237ea61c78586846d08ea532',1,'edma_drv.h']]],
+  ['edmadrv_5ftransfer_5fperiph2mem_7',['EDMADRV_TRANSFER_PERIPH2MEM',['../group__edma__drv.html#gga4384e5dfb01afbdcddce88e4e4710348a25cfbdf57b59e401466a21310595ba6d',1,'edma_drv.h']]],
+  ['edmadrv_5ftransfer_5fperiph2periph_8',['EDMADRV_TRANSFER_PERIPH2PERIPH',['../group__edma__drv.html#gga4384e5dfb01afbdcddce88e4e4710348a85b7490cd96640676a04ba9adaa14bc5',1,'edma_drv.h']]],
+  ['ermdrv_5fch0_9',['ERMDRV_CH0',['../group__erm__drv.html#gga9b2c76629c4d1207551756bba675b0a2a97bb192ab2404c3a01e1c75218a59e4f',1,'erm_drv.h']]],
+  ['ermdrv_5fch0_5fnonrecover_5fsram_5firq_10',['ERMDRV_CH0_NONRECOVER_SRAM_IRQ',['../group__erm__drv.html#gga863ec611d44ebe46b2ab805caf225e48a7a4670f173d6e9886cabd94a7c7ad4f8',1,'erm_drv.h']]],
+  ['ermdrv_5fch0_5frecover_5fsram_5firq_11',['ERMDRV_CH0_RECOVER_SRAM_IRQ',['../group__erm__drv.html#gga863ec611d44ebe46b2ab805caf225e48a0a0c691f78b3442c737109f5e9338934',1,'erm_drv.h']]],
+  ['ermdrv_5fch1_12',['ERMDRV_CH1',['../group__erm__drv.html#gga9b2c76629c4d1207551756bba675b0a2a2805274e6b24c3ea0c9a7841028ae8fe',1,'erm_drv.h']]],
+  ['ermdrv_5fch1_5fnonrecover_5fftfc_5firq_13',['ERMDRV_CH1_NONRECOVER_FTFC_IRQ',['../group__erm__drv.html#gga863ec611d44ebe46b2ab805caf225e48aa92dc778773309a6b5ce5119807fce7d',1,'erm_drv.h']]],
+  ['ermdrv_5fch1_5frecover_5fftfc_5firq_14',['ERMDRV_CH1_RECOVER_FTFC_IRQ',['../group__erm__drv.html#gga863ec611d44ebe46b2ab805caf225e48a07d19fe722f24a41a89039cee0d21b15',1,'erm_drv.h']]],
+  ['ermdrv_5fch_5fctrl_5ftotal_5fnum_15',['ERMDRV_CH_CTRL_TOTAL_NUM',['../group__erm__drv.html#gga9b2c76629c4d1207551756bba675b0a2a32f47e62851a09156e5b696f344675c9',1,'erm_drv.h']]],
+  ['ermdrv_5fch_5ftotal_5fnum_16',['ERMDRV_CH_TOTAL_NUM',['../group__erm__drv.html#gga863ec611d44ebe46b2ab805caf225e48a002a16fa8432c49b9c38be045ceff223',1,'erm_drv.h']]]
+];

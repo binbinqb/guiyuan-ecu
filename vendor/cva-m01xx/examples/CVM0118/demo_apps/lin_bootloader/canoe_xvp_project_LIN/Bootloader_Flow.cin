@@ -1,0 +1,886 @@
+/*@!Encoding:936*/
+includes
+{
+  #include "Bootloader_FileRead.cin"
+  #include "Bootloader_Tp.cin"
+}
+
+variables
+{
+    const byte bootloaderEndFlowSn = 0xFF;
+
+    const byte bootloaderFlowStepNum = 18;
+
+    const long bootloader_WaitTimeOut = 5000; /* unit: ms */
+    
+    enum Bootloader_ActiveEventType 
+    {
+        BOOTLOADER_ACTVIE_EVENT_NONE = 0x00,
+        BOOTLOADER_ACTVIE_EVENT_NORMAL_REQ,
+        BOOTLOADER_ACTVIE_EVENT_EMERGENT_REQ
+    };
+    enum Bootloader_FlowStateType 
+    {
+        BOOTLOADER_FLOW_STATE_IDLE = 0x00,
+        BOOTLOADER_FLOW_STATE_WAIT,
+        BOOTLOADER_FLOW_STATE_BUSY,
+        BOOTLOADER_FLOW_STATE_OK,
+        BOOTLOADER_FLOW_STATE_NG,
+        BOOTLOADER_FLOW_STATE_END
+    };
+    
+    struct Bootloader_FlowInfoType 
+    {
+        byte flowStepIdx; /* initialize by bootloader init */
+        byte reqData[4];
+        byte reqHeadLen; /* at least length */
+        long optionReqDataLen;
+
+        byte respData[4];
+        long responeDurationCnt;
+        byte respHeadLen; /* at least length */
+        long optionRespDataLen;
+        
+        enum Bootloader_FlowStateType flowState; 
+    };
+    
+    struct Bootloader_PgmInfoType 
+    {
+        enum FileObjectType flashObj;
+        long pgmStartAddr;
+        long pgmCnt;
+        byte pgmSn;
+        long pgmBlockSize;
+        long pgmOneSectorByteNum;
+        long checkSum;
+    };
+    
+    struct Bootloader_CtrlType 
+    {
+        enum Bootloader_ActiveEventType bootActiveEvent;
+        byte bootActived;
+        long timeOutCnt;
+        byte currentFlowStep;
+        byte currentSid;
+        byte bootEnd;
+        
+        struct Bootloader_PgmInfoType pgmInfo;
+    };
+    
+    struct Bootloader_FlowInfoType gBootloader_FlowStepList[bootloaderFlowStepNum] = 
+    {
+        /*************************************************************************************************************
+        Prepare-Programming state
+        *************************************************************************************************************/
+        /* Request ECU to enter Diag extened session mode */
+        {0x00, {0x10, 0x03, 0x00, 0x00},              0x02, 0x00000000, {0x50, 0x03, 0x00, 0x00},             0x000A, 0x02, 0x00000000, BOOTLOADER_FLOW_STATE_IDLE},
+        /* Request ECU to disable all DTC Diag */
+        {0x00, {0x85, 0x02, 0x00, 0x00},              0x02, 0x00000000, {0xC5, 0x02, 0x00, 0x00},             0x000A, 0x02, 0x00000000, BOOTLOADER_FLOW_STATE_IDLE},
+        /* Request ECU to disable all communication */
+        {0x00, {0x28, 0x03, 0x03, 0x00},              0x03, 0x00000000, {0x68, 0x03, 0x00, 0x00},             0x000A, 0x02, 0x00000000, BOOTLOADER_FLOW_STATE_IDLE},
+        /* Request ECU to enter Diag pgm session mode */
+        {0x00, {0x10, 0x02, 0x00, 0x00},              0x02, 0x00000000, {0x50, 0x02, 0x00, 0x00},             0x00FF, 0x02, 0x00000000, BOOTLOADER_FLOW_STATE_IDLE},
+        /* Request ECU to generate Seed */
+        {0x00, {0x27, 0x01, 0x00, 0x00},              0x02, 0x00000000, {0x67, 0x01, 0x00, 0x00},             0x000A, 0x02, seedLen,    BOOTLOADER_FLOW_STATE_IDLE},
+        /* Request ECU to send Key */
+        {0x00, {0x27, 0x02, 0x00, 0x00},              0x02, keyLen,     {0x67, 0x02, 0x00, 0x00},             0x000A, 0x02, 0x00000000, BOOTLOADER_FLOW_STATE_IDLE},
+        
+        /*************************************************************************************************************
+        Flash driver download
+        *************************************************************************************************************/
+        /* Request ECU to erase flash driver */
+        {0x00, {0x31, 0x01, 0xFD, 0x00},              0x04, 0x00000009, {0x71, 0x01, 0xFD, 0x01},             0x0020, 0x04, 0x00000001, BOOTLOADER_FLOW_STATE_IDLE},
+        
+        /* Request ECU to download flash driver */
+        {0x00, {0x34, 0x00, 0x44, 0x00},              0x03, 0x00000008, {0x74, 0x40, 0x00, 0x00},             0x000A, 0x02, 0x00000004, BOOTLOADER_FLOW_STATE_IDLE},
+        
+        /* Request ECU to program flash driver */
+        {0x00, {0x36, 0x00, 0x00, 0x00},              0x01, 0x00000801, {0x76, 0x00, 0x00, 0x00},             0x0040, 0x01, 0x00000001, BOOTLOADER_FLOW_STATE_IDLE},
+        
+        /* Request ECU to exit program */
+        {0x00, {0x37, 0x00, 0x00, 0x00},              0x01, 0x00000000, {0x77, 0x00, 0x00, 0x00},             0x000A, 0x01, 0x00000000, BOOTLOADER_FLOW_STATE_IDLE},
+        
+        /* Request ECU to check flash driver data */
+        {0x00, {0x31, 0x01, 0xFD, 0x01},              0x04, 0x00000004, {0x71, 0x01, 0xFD, 0x02},             0x00FF, 0x04, 0x00000001, BOOTLOADER_FLOW_STATE_IDLE},
+        
+        /*************************************************************************************************************
+        Programming Sequence
+        *************************************************************************************************************/
+        /* Request ECU to erase app */
+        {0x00, {0x31, 0x01, 0xFD, 0x00},              0x04, 0x00000009, {0x71, 0x01, 0xFD, 0x01},             0x000A, 0x04, 0x00000001, BOOTLOADER_FLOW_STATE_IDLE},
+      
+        /* Request ECU to download */
+        {0x00, {0x34, 0x00, 0x44, 0x00},              0x03, 0x00000008, {0x74, 0x40, 0x00, 0x00},             0x000A, 0x02, 0x00000004, BOOTLOADER_FLOW_STATE_IDLE},
+        
+        /* Request ECU to program */
+        {0x00, {0x36, 0x00, 0x00, 0x00},              0x01, 0x00000801, {0x76, 0x00, 0x00, 0x00},             0x0040, 0x01, 0x00000001, BOOTLOADER_FLOW_STATE_IDLE},
+        
+        /* Request ECU to exit program */
+        {0x00, {0x37, 0x00, 0x00, 0x00},              0x01, 0x00000000, {0x77, 0x00, 0x00, 0x00},             0x000A, 0x01, 0x00000000, BOOTLOADER_FLOW_STATE_IDLE},
+        
+        /* Request ECU to check data */
+        {0x00, {0x31, 0x01, 0xFD, 0x02},              0x04, 0x0000000C, {0x71, 0x01, 0xFD, 0x03},             0x00FF, 0x04, 0x00000001, BOOTLOADER_FLOW_STATE_IDLE},
+        
+        /*************************************************************************************************************
+        Post-Programming Sequence
+        *************************************************************************************************************/
+        /* Request ECU to Reset */ 
+        {0x00, {0x11, 0x81, 0x00, 0x00},              0x02, 0x00000000, {0x00, 0x00, 0x00, 0x00},             0x0000, 0x00, 0x00000000, BOOTLOADER_FLOW_STATE_IDLE},
+        
+        /* End the flow */
+        {0xFF, {0x00, 0x00, 0x00, 0x00},              0x00, 0x00000000, {0x00, 0x00, 0x00, 0x00},             0x0000, 0x00, 0x00000000, BOOTLOADER_FLOW_STATE_IDLE}
+    };
+    
+    struct Bootloader_CtrlType gBootloader_Ctrl;
+    
+}
+
+void Bootloader_TaskInit(void)
+{
+    byte i = 0;
+    
+    gBootloader_Ctrl.bootActiveEvent = BOOTLOADER_ACTVIE_EVENT_NONE;
+    gBootloader_Ctrl.timeOutCnt = 0;
+    gBootloader_Ctrl.currentSid = 0;
+    gBootloader_Ctrl.bootActived = 0;
+    gBootloader_Ctrl.bootEnd = 0;
+
+    gBootloader_Ctrl.pgmInfo.flashObj = FILE_OBJECT_NONE;
+    gBootloader_Ctrl.pgmInfo.pgmStartAddr = 0;
+    gBootloader_Ctrl.pgmInfo.pgmCnt = 0;
+    gBootloader_Ctrl.pgmInfo.pgmSn = 0;
+    gBootloader_Ctrl.pgmInfo.pgmBlockSize = 0;
+    gBootloader_Ctrl.pgmInfo.checkSum = 0;
+    gBootloader_Ctrl.currentFlowStep = 0;
+
+    for(i = 0; i < bootloaderFlowStepNum - 1; i++)
+    {
+        gBootloader_FlowStepList[i].flowState = BOOTLOADER_FLOW_STATE_IDLE;
+        gBootloader_FlowStepList[i].flowStepIdx = i;
+    }
+    
+    Display_LedUpdate(LED_RGB_RED);
+    Display_UpdateProgress(0);
+}
+
+void Bootloader_SetBootReqEvent(enum Bootloader_ActiveEventType activeEvent)
+{
+    gBootloader_Ctrl.bootActiveEvent = activeEvent;
+}
+
+enum Bootloader_ActiveEventType Bootloader_GetBootReqEvent(void)
+{
+    return gBootloader_Ctrl.bootActiveEvent;
+}
+
+byte Bootloader_GetBootIsActived(void)
+{
+    return gBootloader_Ctrl.bootActived;
+}
+
+void Bootloader_SetBootActive(byte actived)
+{
+    gBootloader_Ctrl.bootActived = actived;
+}
+
+void Bootloader_SetFlowState(enum Bootloader_FlowStateType flowState)
+{
+    gBootloader_FlowStepList[gBootloader_Ctrl.currentFlowStep].flowState = flowState;
+  
+}
+
+enum FileObjectType Bootloader_GetPgmObject(void)
+{
+    return gBootloader_Ctrl.pgmInfo.flashObj;
+}
+
+long Bootloader_GetCurrentPgmByteCnt(void)
+{
+  return gBootloader_Ctrl.pgmInfo.pgmCnt;
+}
+
+long Bootloader_GetPgmSize(void)
+{
+    return gBootloader_Ctrl.pgmInfo.pgmBlockSize;
+}
+
+byte Bootloader_GetBootEnd(void)
+{
+    byte rtn = 0;
+    
+    rtn = gBootloader_Ctrl.bootEnd;
+    if(gBootloader_Ctrl.bootEnd != 0)
+    {
+        gBootloader_Ctrl.bootEnd = 0;
+    }
+    
+    return rtn;
+}
+
+void Bootloader_TxRequest(void)
+{
+    long i = 0;
+    
+    i = 0;
+    bootloader_TpDataBuff.txByteCnt = 0;
+    
+    switch(gBootloader_Ctrl.currentSid)
+    {
+        case 0x10:
+        case 0x28:  
+        case 0x85:
+        for(i = 0; i< gBootloader_FlowStepList[gBootloader_Ctrl.currentFlowStep].reqHeadLen; i++)
+        {
+            bootloader_TpDataBuff.txBuff[bootloader_TpDataBuff.txByteCnt++] = gBootloader_FlowStepList[gBootloader_Ctrl.currentFlowStep].reqData[i];   
+        }
+        
+        /* Tx Data */
+        Bootloader_TpTx(bootloader_TpDataBuff.txBuff, bootloader_TpDataBuff.txByteCnt, gBootloader_FlowStepList[gBootloader_Ctrl.currentFlowStep].responeDurationCnt);
+        gBootloader_FlowStepList[gBootloader_Ctrl.currentFlowStep].flowState = BOOTLOADER_FLOW_STATE_WAIT;
+        break;
+        
+        case 0x11:
+        for(i = 0; i< gBootloader_FlowStepList[gBootloader_Ctrl.currentFlowStep].reqHeadLen; i++)
+        {
+            bootloader_TpDataBuff.txBuff[bootloader_TpDataBuff.txByteCnt++] = gBootloader_FlowStepList[gBootloader_Ctrl.currentFlowStep].reqData[i];   
+        }
+        
+        /* Tx Data */
+        Bootloader_TpTx(bootloader_TpDataBuff.txBuff, bootloader_TpDataBuff.txByteCnt, gBootloader_FlowStepList[gBootloader_Ctrl.currentFlowStep].responeDurationCnt);
+        gBootloader_FlowStepList[gBootloader_Ctrl.currentFlowStep].flowState = BOOTLOADER_FLOW_STATE_END;
+        gBootloader_Ctrl.bootEnd = 1;
+        break;
+        
+        case 0x27:
+        if(gBootloader_FlowStepList[gBootloader_Ctrl.currentFlowStep].optionReqDataLen == 0x00)
+        {
+            /* The first promgram flash object is flash driver ram */
+            gBootloader_Ctrl.pgmInfo.flashObj = FILE_OBJECT_FLASH_DRIVER;
+
+            /* Request to get seed from ecu */
+            for(i = 0; i< gBootloader_FlowStepList[gBootloader_Ctrl.currentFlowStep].reqHeadLen; i++)
+            {
+                bootloader_TpDataBuff.txBuff[bootloader_TpDataBuff.txByteCnt++] = gBootloader_FlowStepList[gBootloader_Ctrl.currentFlowStep].reqData[i];   
+            }
+        }
+        else
+        {
+            for(i = 0; i< gBootloader_FlowStepList[gBootloader_Ctrl.currentFlowStep].reqHeadLen; i++)
+            {
+                bootloader_TpDataBuff.txBuff[bootloader_TpDataBuff.txByteCnt++] = gBootloader_FlowStepList[gBootloader_Ctrl.currentFlowStep].reqData[i];   
+            }
+            
+            /* Send key to ecu */
+            for(i = 0; i< gBootloader_FlowStepList[gBootloader_Ctrl.currentFlowStep].optionReqDataLen; i++)
+            {
+                bootloader_TpDataBuff.txBuff[bootloader_TpDataBuff.txByteCnt++] = bootloader_TpDataBuff.keyData[i];
+            }
+        }
+        
+        /* Tx Data */
+        Bootloader_TpTx(bootloader_TpDataBuff.txBuff, bootloader_TpDataBuff.txByteCnt, gBootloader_FlowStepList[gBootloader_Ctrl.currentFlowStep].responeDurationCnt);
+        gBootloader_FlowStepList[gBootloader_Ctrl.currentFlowStep].flowState = BOOTLOADER_FLOW_STATE_WAIT;
+        break;
+        
+        case 0x31:
+        for(i = 0; i< gBootloader_FlowStepList[gBootloader_Ctrl.currentFlowStep].reqHeadLen; i++)
+        {
+            bootloader_TpDataBuff.txBuff[bootloader_TpDataBuff.txByteCnt++] = gBootloader_FlowStepList[gBootloader_Ctrl.currentFlowStep].reqData[i];   
+        }
+      
+        if(gBootloader_FlowStepList[gBootloader_Ctrl.currentFlowStep].optionReqDataLen > 0x00)
+        {
+            long rid = 0;
+            
+            rid = gBootloader_FlowStepList[gBootloader_Ctrl.currentFlowStep].reqData[2];
+            rid <<= 8;
+            rid |= gBootloader_FlowStepList[gBootloader_Ctrl.currentFlowStep].reqData[3];
+            
+            switch(rid)
+            { 
+                case 0xFD00: /* Erase flash */
+                Display_OutputStringView("请求擦除memory......");
+                gBootloader_Ctrl.pgmInfo.pgmStartAddr = gFile_List[gBootloader_Ctrl.pgmInfo.flashObj].startAddress;
+                gBootloader_Ctrl.pgmInfo.pgmBlockSize = gFile_List[gBootloader_Ctrl.pgmInfo.flashObj].dataByteSize;
+                gBootloader_Ctrl.pgmInfo.checkSum = gFile_List[gBootloader_Ctrl.pgmInfo.flashObj].crc;
+            
+                Display_DebugWatchVar(gBootloader_Ctrl.pgmInfo.flashObj);
+                Display_DebugWatchVar(gBootloader_Ctrl.pgmInfo.pgmStartAddr);
+                Display_DebugWatchVar(gBootloader_Ctrl.pgmInfo.pgmBlockSize);
+                Display_DebugWatchVar(gFile_List[1].crc);
+                /* address and length format identifier */
+                bootloader_TpDataBuff.txBuff[bootloader_TpDataBuff.txByteCnt++] = 0x44;
+
+                /* address */
+                bootloader_TpDataBuff.txBuff[bootloader_TpDataBuff.txByteCnt++] = ((gBootloader_Ctrl.pgmInfo.pgmStartAddr >> 24) & 0xFF);
+                bootloader_TpDataBuff.txBuff[bootloader_TpDataBuff.txByteCnt++] = ((gBootloader_Ctrl.pgmInfo.pgmStartAddr >> 16) & 0xFF);
+                bootloader_TpDataBuff.txBuff[bootloader_TpDataBuff.txByteCnt++] = ((gBootloader_Ctrl.pgmInfo.pgmStartAddr >> 8) & 0xFF);
+                bootloader_TpDataBuff.txBuff[bootloader_TpDataBuff.txByteCnt++] = ((gBootloader_Ctrl.pgmInfo.pgmStartAddr >> 0) & 0xFF);
+                
+                /* size */
+                bootloader_TpDataBuff.txBuff[bootloader_TpDataBuff.txByteCnt++] = ((gBootloader_Ctrl.pgmInfo.pgmBlockSize >> 24) & 0xFF);
+                bootloader_TpDataBuff.txBuff[bootloader_TpDataBuff.txByteCnt++] = ((gBootloader_Ctrl.pgmInfo.pgmBlockSize >> 16) & 0xFF);
+                bootloader_TpDataBuff.txBuff[bootloader_TpDataBuff.txByteCnt++] = ((gBootloader_Ctrl.pgmInfo.pgmBlockSize >> 8) & 0xFF);
+                bootloader_TpDataBuff.txBuff[bootloader_TpDataBuff.txByteCnt++] = ((gBootloader_Ctrl.pgmInfo.pgmBlockSize >> 0) & 0xFF);
+                break;
+                
+                case 0xFD01: /* Check flash driver validity */
+                Display_OutputStringView("校验flash driver 有效性......");
+                /* Checksum */
+                bootloader_TpDataBuff.txBuff[bootloader_TpDataBuff.txByteCnt++] = ((gBootloader_Ctrl.pgmInfo.checkSum >> 24) & 0xFF);
+                bootloader_TpDataBuff.txBuff[bootloader_TpDataBuff.txByteCnt++] = ((gBootloader_Ctrl.pgmInfo.checkSum >> 16) & 0xFF);
+                bootloader_TpDataBuff.txBuff[bootloader_TpDataBuff.txByteCnt++] = ((gBootloader_Ctrl.pgmInfo.checkSum >> 8) & 0xFF);
+                bootloader_TpDataBuff.txBuff[bootloader_TpDataBuff.txByteCnt++] = ((gBootloader_Ctrl.pgmInfo.checkSum >> 0) & 0xFF);
+                break;
+                
+                case 0xFD02: /* Chec app validaity */
+                Display_OutputStringView("校验app 有效性.......");
+                /* address and length format identifier */
+                bootloader_TpDataBuff.txBuff[bootloader_TpDataBuff.txByteCnt++] = 0x44;
+
+                /* address */
+                bootloader_TpDataBuff.txBuff[bootloader_TpDataBuff.txByteCnt++] = ((gBootloader_Ctrl.pgmInfo.pgmStartAddr >> 24) & 0xFF);
+                bootloader_TpDataBuff.txBuff[bootloader_TpDataBuff.txByteCnt++] = ((gBootloader_Ctrl.pgmInfo.pgmStartAddr >> 16) & 0xFF);
+                bootloader_TpDataBuff.txBuff[bootloader_TpDataBuff.txByteCnt++] = ((gBootloader_Ctrl.pgmInfo.pgmStartAddr >> 8) & 0xFF);
+                bootloader_TpDataBuff.txBuff[bootloader_TpDataBuff.txByteCnt++] = ((gBootloader_Ctrl.pgmInfo.pgmStartAddr >> 0) & 0xFF);
+                
+                /* size */
+                bootloader_TpDataBuff.txBuff[bootloader_TpDataBuff.txByteCnt++] = (((gBootloader_Ctrl.pgmInfo.pgmBlockSize - 4) >> 24) & 0xFF);
+                bootloader_TpDataBuff.txBuff[bootloader_TpDataBuff.txByteCnt++] = (((gBootloader_Ctrl.pgmInfo.pgmBlockSize - 4) >> 16) & 0xFF);
+                bootloader_TpDataBuff.txBuff[bootloader_TpDataBuff.txByteCnt++] = (((gBootloader_Ctrl.pgmInfo.pgmBlockSize - 4) >> 8) & 0xFF);
+                bootloader_TpDataBuff.txBuff[bootloader_TpDataBuff.txByteCnt++] = (((gBootloader_Ctrl.pgmInfo.pgmBlockSize - 4) >> 0) & 0xFF);
+                
+                 /* Checksum */
+                bootloader_TpDataBuff.txBuff[bootloader_TpDataBuff.txByteCnt++] = ((gBootloader_Ctrl.pgmInfo.checkSum >> 24) & 0xFF);
+                bootloader_TpDataBuff.txBuff[bootloader_TpDataBuff.txByteCnt++] = ((gBootloader_Ctrl.pgmInfo.checkSum >> 16) & 0xFF);
+                bootloader_TpDataBuff.txBuff[bootloader_TpDataBuff.txByteCnt++] = ((gBootloader_Ctrl.pgmInfo.checkSum >> 8) & 0xFF);
+                bootloader_TpDataBuff.txBuff[bootloader_TpDataBuff.txByteCnt++] = ((gBootloader_Ctrl.pgmInfo.checkSum >> 0) & 0xFF);
+                break;
+                
+                default:
+                break;
+            }
+        }
+      
+        /* Tx Data */
+        if(bootloader_TpDataBuff.txByteCnt > 0)
+        {
+            Bootloader_TpTx(bootloader_TpDataBuff.txBuff, bootloader_TpDataBuff.txByteCnt, gBootloader_FlowStepList[gBootloader_Ctrl.currentFlowStep].responeDurationCnt);
+            gBootloader_FlowStepList[gBootloader_Ctrl.currentFlowStep].flowState = BOOTLOADER_FLOW_STATE_WAIT;
+        }
+        break;
+        
+        case 0x34:
+        for(i = 0; i< gBootloader_FlowStepList[gBootloader_Ctrl.currentFlowStep].reqHeadLen; i++)
+        {
+            bootloader_TpDataBuff.txBuff[bootloader_TpDataBuff.txByteCnt++] = gBootloader_FlowStepList[gBootloader_Ctrl.currentFlowStep].reqData[i];   
+        }
+
+        /* address */
+        bootloader_TpDataBuff.txBuff[bootloader_TpDataBuff.txByteCnt++] = ((gBootloader_Ctrl.pgmInfo.pgmStartAddr >> 24) & 0xFF);
+        bootloader_TpDataBuff.txBuff[bootloader_TpDataBuff.txByteCnt++] = ((gBootloader_Ctrl.pgmInfo.pgmStartAddr >> 16) & 0xFF);
+        bootloader_TpDataBuff.txBuff[bootloader_TpDataBuff.txByteCnt++] = ((gBootloader_Ctrl.pgmInfo.pgmStartAddr >> 8) & 0xFF);
+        bootloader_TpDataBuff.txBuff[bootloader_TpDataBuff.txByteCnt++] = ((gBootloader_Ctrl.pgmInfo.pgmStartAddr >> 0) & 0xFF);
+    
+        /* size */
+        bootloader_TpDataBuff.txBuff[bootloader_TpDataBuff.txByteCnt++] = ((gBootloader_Ctrl.pgmInfo.pgmBlockSize >> 24) & 0xFF);
+        bootloader_TpDataBuff.txBuff[bootloader_TpDataBuff.txByteCnt++] = ((gBootloader_Ctrl.pgmInfo.pgmBlockSize >> 16) & 0xFF);
+        bootloader_TpDataBuff.txBuff[bootloader_TpDataBuff.txByteCnt++] = ((gBootloader_Ctrl.pgmInfo.pgmBlockSize >> 8) & 0xFF);
+        bootloader_TpDataBuff.txBuff[bootloader_TpDataBuff.txByteCnt++] = ((gBootloader_Ctrl.pgmInfo.pgmBlockSize >> 0) & 0xFF);
+    
+        gBootloader_Ctrl.pgmInfo.pgmCnt = 0;
+        gBootloader_Ctrl.pgmInfo.pgmSn = 0x00;
+    
+        Display_OutputStringView("请求program......");
+        Display_OutputStringView("program memory 起始地址: ");
+        Display_OutputHexView(gBootloader_Ctrl.pgmInfo.pgmStartAddr);
+        Display_OutputStringView("program memory 总计大小: ");
+        Display_OutputHexView(gBootloader_Ctrl.pgmInfo.pgmBlockSize);
+        /* Tx Data */
+        if(bootloader_TpDataBuff.txByteCnt > 0)
+        {
+            Bootloader_TpTx(bootloader_TpDataBuff.txBuff, bootloader_TpDataBuff.txByteCnt, gBootloader_FlowStepList[gBootloader_Ctrl.currentFlowStep].responeDurationCnt);
+            gBootloader_FlowStepList[gBootloader_Ctrl.currentFlowStep].flowState = BOOTLOADER_FLOW_STATE_WAIT;
+        }
+        break;
+    
+        case 0x36:
+        gBootloader_Ctrl.pgmInfo.pgmSn++;
+        Display_OutputStringView("当前program的SN：");
+        Display_OutputHexView(gBootloader_Ctrl.pgmInfo.pgmSn);
+        for(i = 0; i< gBootloader_FlowStepList[gBootloader_Ctrl.currentFlowStep].reqHeadLen; i++)
+        {
+            bootloader_TpDataBuff.txBuff[bootloader_TpDataBuff.txByteCnt++] = gBootloader_FlowStepList[gBootloader_Ctrl.currentFlowStep].reqData[i];   
+        }
+    
+        bootloader_TpDataBuff.txBuff[bootloader_TpDataBuff.txByteCnt++] = gBootloader_Ctrl.pgmInfo.pgmSn & 0xFF;
+
+        for(i = 0; i< gBootloader_Ctrl.pgmInfo.pgmOneSectorByteNum; i++)
+        {
+            bootloader_TpDataBuff.txBuff[bootloader_TpDataBuff.txByteCnt++] = gFile_List[gBootloader_Ctrl.pgmInfo.flashObj].dataBuffer[gBootloader_Ctrl.pgmInfo.pgmCnt++];
+        }
+
+        /* Tx Data */
+        if(bootloader_TpDataBuff.txByteCnt > 0)
+        {
+            Bootloader_TpTx(bootloader_TpDataBuff.txBuff, bootloader_TpDataBuff.txByteCnt, gBootloader_FlowStepList[gBootloader_Ctrl.currentFlowStep].responeDurationCnt);
+            gBootloader_FlowStepList[gBootloader_Ctrl.currentFlowStep].flowState = BOOTLOADER_FLOW_STATE_WAIT;
+        }
+        
+        break;
+    
+        case 0x37:
+        Display_OutputStringView("退出Program flow......");        
+        for(i = 0; i< gBootloader_FlowStepList[gBootloader_Ctrl.currentFlowStep].reqHeadLen; i++)
+        {
+            bootloader_TpDataBuff.txBuff[bootloader_TpDataBuff.txByteCnt++] = gBootloader_FlowStepList[gBootloader_Ctrl.currentFlowStep].reqData[i];   
+        } 
+    
+        /* Tx Data */
+        if(bootloader_TpDataBuff.txByteCnt > 0)
+        {
+            Bootloader_TpTx(bootloader_TpDataBuff.txBuff, bootloader_TpDataBuff.txByteCnt, gBootloader_FlowStepList[gBootloader_Ctrl.currentFlowStep].responeDurationCnt);
+            gBootloader_FlowStepList[gBootloader_Ctrl.currentFlowStep].flowState = BOOTLOADER_FLOW_STATE_WAIT;
+        }
+        break;
+    
+        default:
+        break;
+    }
+}
+
+void Bootloader_RespProcess(void)
+{
+    gBootloader_Ctrl.timeOutCnt = 0;
+    if(bootloader_TpDataBuff.rxBuff[0] == 0x7F)
+    {
+        switch(gBootloader_Ctrl.currentSid)
+        {
+            case 0x10:
+            case 0x28:  
+            case 0x85:
+            case 0x27:
+            /* Negative responsed from Ecu */
+            Bootloader_ActiveLinTblScheduler(0);
+            break;
+          
+            case 0x31:
+            if((bootloader_TpDataBuff.rxBuff[1] == gBootloader_Ctrl.currentSid) &&
+              (bootloader_TpDataBuff.rxBuff[2] == 0x78))
+            {
+                gBootloader_FlowStepList[gBootloader_Ctrl.currentFlowStep].flowState = BOOTLOADER_FLOW_STATE_BUSY;
+                Display_OutputStringView("当前例程busy......");
+            }
+            break;
+          
+            case 0x34:
+              
+            break;
+          
+            case 0x36:
+            break;
+          
+            case 0x37:
+            break;
+          
+            default:
+            break;
+        }
+    }
+    else
+    {
+        switch(gBootloader_Ctrl.currentSid)
+        {
+            case 0x10:
+            /* Check the current responsed sid is the current sid service */
+            if(gBootloader_Ctrl.currentSid + 0x40 == bootloader_TpDataBuff.rxBuff[0])
+            {
+                gBootloader_Ctrl.currentFlowStep++;
+                gBootloader_FlowStepList[gBootloader_Ctrl.currentFlowStep].flowState = BOOTLOADER_FLOW_STATE_IDLE;
+              
+                /* Get the 10 02 responsed from Ecu that Ecu enter boot mode successfully */
+                gBootloader_Ctrl.bootActived = 0x01;
+            }
+            break;
+            
+            case 0x28:  
+            case 0x85:
+            /* Check the current responsed sid is the current sid service */
+            if(gBootloader_Ctrl.currentSid + 0x40 == bootloader_TpDataBuff.rxBuff[0])
+            {
+                gBootloader_Ctrl.currentFlowStep++;
+                gBootloader_FlowStepList[gBootloader_Ctrl.currentFlowStep].flowState = BOOTLOADER_FLOW_STATE_IDLE;
+            }
+            break;
+            
+            case 0x11:
+            /* Check the current responsed sid is the current sid service */
+            if(gBootloader_Ctrl.currentSid + 0x40 == bootloader_TpDataBuff.rxBuff[0])
+            {
+                
+            }
+            break;
+          
+            case 0x27:
+            /* Check the current responsed sid is the current sid service */
+            if(gBootloader_Ctrl.currentSid + 0x40 == bootloader_TpDataBuff.rxBuff[0])
+            {
+                if(bootloader_TpDataBuff.rxBuff[1] == gBootloader_FlowStepList[gBootloader_Ctrl.currentFlowStep].reqData[1])
+                {
+                    if(gBootloader_FlowStepList[gBootloader_Ctrl.currentFlowStep].reqData[1] == 0x01)
+                    {
+                        if(gBootloader_FlowStepList[gBootloader_Ctrl.currentFlowStep].optionReqDataLen > 0x00)
+                        {
+                            byte x = 0;
+                              
+                            /* Get the seed from ecu */
+                            for(x = 0; x< seedLen; x++)
+                            {
+                                bootloader_TpDataBuff.seedData[x] = bootloader_TpDataBuff.rxBuff[x + 2];
+                            }
+                              
+                            /* Calculate seed */
+                            bootloader_TpDataBuff.keyData[0] = 0x01;
+                            bootloader_TpDataBuff.keyData[1] = 0x02;
+                            bootloader_TpDataBuff.keyData[2] = 0x03;
+                            bootloader_TpDataBuff.keyData[3] = 0x04;
+                        }
+                              
+                        gBootloader_Ctrl.currentFlowStep++;
+                        gBootloader_FlowStepList[gBootloader_Ctrl.currentFlowStep].flowState = BOOTLOADER_FLOW_STATE_IDLE;
+                    }
+                    else if(gBootloader_FlowStepList[gBootloader_Ctrl.currentFlowStep].reqData[1] == 0x02)
+                    {
+                        gBootloader_Ctrl.currentFlowStep++;
+                        gBootloader_FlowStepList[gBootloader_Ctrl.currentFlowStep].flowState = BOOTLOADER_FLOW_STATE_IDLE;
+                    }
+                }
+            }
+            break;
+          
+            case 0x31:
+            if(bootloader_TpDataBuff.rxBuff[0] == 0x78)
+            {
+                /* Nothing to do, wait to be finished by ecu */
+                Bootloader_TpTransferState = BOOTLOADER_TP_TRANSFER_STATE_SRR_DOING;
+                Bootloader_LinTblSwitch(BOOTLOADER_TP_LIN_TBL_IDX_SRR);
+            }
+            else if(gBootloader_Ctrl.currentSid + 0x40 == bootloader_TpDataBuff.rxBuff[0])
+            {
+                long rid = 0;
+                byte subFunc = 0;
+            
+                subFunc = gBootloader_FlowStepList[gBootloader_Ctrl.currentFlowStep].reqData[1];
+                rid = gBootloader_FlowStepList[gBootloader_Ctrl.currentFlowStep].reqData[2];
+                rid <<= 8;
+                rid |= gBootloader_FlowStepList[gBootloader_Ctrl.currentFlowStep].reqData[3];
+
+                switch(rid)
+                {
+                    case 0xFD00: /* Erase flash */
+                    switch(subFunc)
+                    {
+                        case 0x01:
+                        if(bootloader_TpDataBuff.rxBuff[4] == 0x00)
+                        {
+                            gBootloader_Ctrl.currentFlowStep++;
+                            gBootloader_FlowStepList[gBootloader_Ctrl.currentFlowStep].flowState = BOOTLOADER_FLOW_STATE_IDLE;
+                            Display_OutputStringView("擦除memory 成功！");
+                        }
+                        else
+                        {
+                            gBootloader_FlowStepList[gBootloader_Ctrl.currentFlowStep].flowState = BOOTLOADER_FLOW_STATE_NG;
+                            /* Routine result is failed */
+                            Display_OutputStringView("擦除memory 失败！");
+                        }
+                        break;
+                
+                        case 0x02:
+                        break;
+                
+                        case 0x03:
+                        break;
+                
+                        default:
+                        break;
+                    }
+                    break;
+                
+                    case 0xFD01: /* Check flash driver validity */
+                    switch(subFunc)
+                    {
+                        case 0x01:
+                        if(bootloader_TpDataBuff.rxBuff[4] == 0x00)
+                        {
+                            /* Routine result is successful */
+                            gBootloader_Ctrl.pgmInfo.flashObj = FILE_OBJECT_APP;
+
+                            gBootloader_Ctrl.currentFlowStep++;
+                            gBootloader_FlowStepList[gBootloader_Ctrl.currentFlowStep].flowState = BOOTLOADER_FLOW_STATE_IDLE;
+                            Display_OutputStringView("Flash driver 有效！");
+                        }
+                        else if(bootloader_TpDataBuff.rxBuff[4] == 0x01)
+                        {
+                            gBootloader_FlowStepList[gBootloader_Ctrl.currentFlowStep].flowState = BOOTLOADER_FLOW_STATE_NG;
+                            /* Routine result is failed */
+                            Display_OutputStringView("Flash driver 无效！");
+                        }
+                        else
+                        {
+                        }
+                        break;
+                
+                        case 0x02:
+                        break;
+                
+                        case 0x03:
+                        break;
+                
+                        default:
+                        break;
+                    }
+                    break;
+                
+                    case 0xFD02: /* Chec app validaity */
+                    switch(subFunc)
+                    {
+                        case 0x01:
+                        if(bootloader_TpDataBuff.rxBuff[4] == 0x00)
+                        {
+                            /* Routine result is successful */
+                            gBootloader_Ctrl.currentFlowStep++;
+                            gBootloader_FlowStepList[gBootloader_Ctrl.currentFlowStep].flowState = BOOTLOADER_FLOW_STATE_IDLE;
+                            Display_OutputStringView("app 有效！");
+                        }
+                        else if(bootloader_TpDataBuff.rxBuff[4] == 0x01)
+                        {
+                            /* Routine result is failed */
+                            gBootloader_FlowStepList[gBootloader_Ctrl.currentFlowStep].flowState = BOOTLOADER_FLOW_STATE_NG;
+                            Display_OutputStringView("app 无效！");
+                        }
+                        else
+                        {
+                        }
+                        break;
+                
+                        case 0x02:
+                        break;
+                
+                        case 0x03:
+                        break;
+                
+                        default:
+                        break;
+                    }
+                    break;
+                
+                    default:
+                    break;
+                }
+            }
+
+            break;
+          
+            case 0x34:
+            if(gBootloader_Ctrl.currentSid + 0x40 == bootloader_TpDataBuff.rxBuff[0])
+            {
+                long memBlockSize = 0;
+                byte memSizeByteNum = 0, i = 0;
+                
+                gBootloader_Ctrl.pgmInfo.pgmOneSectorByteNum = 0;
+                memSizeByteNum = (bootloader_TpDataBuff.rxBuff[1] >> 4) & 0x0F;
+        
+                for(i = 0; i < memSizeByteNum; i++)
+                {
+                    gBootloader_Ctrl.pgmInfo.pgmOneSectorByteNum |= bootloader_TpDataBuff.rxBuff[2+i];
+                    gBootloader_Ctrl.pgmInfo.pgmOneSectorByteNum <<= ((memSizeByteNum - 1 - i) * 8);
+                }
+                
+                gBootloader_Ctrl.currentFlowStep++;
+                gBootloader_FlowStepList[gBootloader_Ctrl.currentFlowStep].flowState = BOOTLOADER_FLOW_STATE_IDLE;
+            }
+            break;
+          
+            case 0x36:
+            if(bootloader_TpDataBuff.rxBuff[2] == 0x78)
+            {
+                /* Nothing to do, wait to be finished by ecu */
+            }
+            else
+            {
+                if(gBootloader_Ctrl.currentSid + 0x40 == bootloader_TpDataBuff.rxBuff[0])
+                {
+                    if(bootloader_TpDataBuff.rxBuff[1] == gBootloader_Ctrl.pgmInfo.pgmSn)
+                    {
+                        if(gBootloader_Ctrl.pgmInfo.pgmCnt >= gBootloader_Ctrl.pgmInfo.pgmBlockSize)
+                        {
+                            /* The current data have been transfered successfully */
+                            gBootloader_Ctrl.currentFlowStep++;
+                            gBootloader_FlowStepList[gBootloader_Ctrl.currentFlowStep].flowState = BOOTLOADER_FLOW_STATE_IDLE;
+                        }
+                        else
+                        {
+                            /* Continue to transfer pgm data to ecu */
+                            gBootloader_FlowStepList[gBootloader_Ctrl.currentFlowStep].flowState = BOOTLOADER_FLOW_STATE_IDLE;
+                        }
+                    }
+                }
+                else
+                {
+                
+                }
+            }
+            break;
+          
+            case 0x37:
+            if(bootloader_TpDataBuff.rxBuff[0] == 0x78)
+            {
+                /* Nothing to do, wait to be finished by ecu */
+            }
+            else
+            {
+                if(gBootloader_Ctrl.currentSid + 0x40 == bootloader_TpDataBuff.rxBuff[0])
+                {
+                    gBootloader_Ctrl.currentFlowStep++;
+                    gBootloader_FlowStepList[gBootloader_Ctrl.currentFlowStep].flowState = BOOTLOADER_FLOW_STATE_IDLE;
+                    Display_OutputStringView("退出program flow 成功！");
+                }
+                else
+                {
+                
+                }
+            }
+            break;
+          
+            default:
+            break;
+        }
+    }
+}
+
+void Bootloader_TaskProcess(void)
+{
+    if(Bootloader_GetBootReqEvent() != BOOTLOADER_ACTVIE_EVENT_NONE)
+    {
+        if(gBootloader_Ctrl.currentFlowStep < bootloaderEndFlowSn)
+        {
+            if((Bootloader_GetBootReqEvent() == BOOTLOADER_ACTVIE_EVENT_EMERGENT_REQ) &&
+               (gBootloader_Ctrl.currentFlowStep == 0x00))
+            {
+                /* If current boot request event is an emergency boot request, then send 10 02 directly from the fourth step to begin */
+                gBootloader_Ctrl.currentFlowStep = 0x03;
+            }
+            
+            if(gBootloader_Ctrl.currentFlowStep == gBootloader_FlowStepList[gBootloader_Ctrl.currentFlowStep].flowStepIdx)
+            {
+                gBootloader_Ctrl.currentSid = gBootloader_FlowStepList[gBootloader_Ctrl.currentFlowStep].reqData[0];
+              
+                switch(gBootloader_FlowStepList[gBootloader_Ctrl.currentFlowStep].flowState)
+                {
+                  case BOOTLOADER_FLOW_STATE_IDLE:
+                    Bootloader_TxRequest();
+                    break;
+                    
+                  case BOOTLOADER_FLOW_STATE_WAIT:
+                    if(Bootloader_GetTpPhyType() == BOOTLOADER_TP_PHY_TYPE_CAN)
+                    {
+                        if(bootloader_TpDataBuff.rxByteCnt == 0)
+                        {
+                            gBootloader_Ctrl.timeOutCnt++;
+                            if(gBootloader_Ctrl.timeOutCnt > bootloader_WaitTimeOut)
+                            {
+                                /* Timeout */
+                            }
+                            else
+                            {
+                              
+                            }
+                        }
+                    }
+                    else if(Bootloader_GetTpPhyType() == BOOTLOADER_TP_PHY_TYPE_LIN)
+                    {   
+                        enum Bootloader_TpTransferStateType tpTransferState = BOOTLOADER_TP_TRANSFER_STATE_NONE;
+                      
+                        Bootloader_SetLinTblSwitchTime(1);
+                        tpTransferState = Bootloader_GetTpTransferState();
+                        
+                        switch(tpTransferState)
+                        {
+                          case BOOTLOADER_TP_TRANSFER_STATE_MSR_DONE:
+                            if(Bootloader_GetLinTblSwitchTimeOut() != 0x00)
+                            {  
+                                if(gBootloader_Ctrl.bootEnd != 0)
+                                {
+                                    Display_OutputStringView("Bootloader flow已完成！");
+                                }
+                                else
+                                {
+                                    /* Switch to Slave response table */
+                                    Bootloader_TpTransferState = BOOTLOADER_TP_TRANSFER_STATE_SRR_DOING;
+                                    Bootloader_LinTblSwitch(BOOTLOADER_TP_LIN_TBL_IDX_SRR);
+                                }
+                            }
+                            break;
+                            
+                          case BOOTLOADER_TP_TRANSFER_STATE_MSR_DOING:
+                            if(Bootloader_GetLinTblSwitchTimeOut() != 0x00)
+                            {  
+                                /* Switch to Slave response table */
+                                
+                              
+                            }
+                            break;
+                            
+                          case BOOTLOADER_TP_TRANSFER_STATE_SRR_DOING:
+                            if(Bootloader_GetLinTblSwitchTimeOut() != 0x00)
+                            {
+                                Bootloader_SetTpTransferState(BOOTLOADER_TP_TRANSFER_STATE_SRR_TIMEOUT);
+                                /* Stop lin communication */
+                                gBootloader_FlowStepList[gBootloader_Ctrl.currentFlowStep].flowState = BOOTLOADER_FLOW_STATE_NG;
+                            }
+                            break;
+                            
+                          case BOOTLOADER_TP_TRANSFER_STATE_SRR_DONE:
+                            break;
+                            
+                          case BOOTLOADER_TP_TRANSFER_STATE_SRR_TIMEOUT:
+                            break;
+                            
+                          default:
+                            break;
+                        }
+                    }
+                    break;
+                    
+                  case BOOTLOADER_FLOW_STATE_BUSY:
+                    
+                    gBootloader_FlowStepList[gBootloader_Ctrl.currentFlowStep].flowState = BOOTLOADER_FLOW_STATE_WAIT;
+                    /* Switch to Slave response table */
+                    Bootloader_TpTransferState = BOOTLOADER_TP_TRANSFER_STATE_SRR_DOING;
+                    Bootloader_LinTblSwitch(BOOTLOADER_TP_LIN_TBL_IDX_SRR);
+                    break;
+                    
+                  case BOOTLOADER_FLOW_STATE_OK:
+                    
+                    gBootloader_Ctrl.timeOutCnt = 0;
+                    Bootloader_RespProcess();
+                    bootloader_TpDataBuff.rxByteCnt = 0;
+                    break;
+                            
+                  case BOOTLOADER_FLOW_STATE_END:
+                            
+                    break;
+                            
+                  case BOOTLOADER_FLOW_STATE_NG:
+                    break;
+                    
+                  default:
+                    break;
+                }
+            }
+        }
+    }
+}
+
+
+

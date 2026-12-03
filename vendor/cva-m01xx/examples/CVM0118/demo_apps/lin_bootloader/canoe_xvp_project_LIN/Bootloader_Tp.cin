@@ -1,0 +1,202 @@
+/*@!Encoding:936*/
+includes
+{
+    //#pragma library (".\osek_tp.dll")
+    #include "UI_Display.cin"
+}
+
+variables
+{
+    const byte keyLen = 4;
+    const byte seedLen = 4;
+    const long bootloader_TpDataLen = 0x800 + 8;
+  
+    struct Bootloader_TpBufferType 
+    {
+        byte txBuff[bootloader_TpDataLen];
+        byte rxBuff[bootloader_TpDataLen];
+        
+        long txByteCnt;
+        long rxByteCnt;
+      
+        byte keyData[keyLen];
+        byte seedData[seedLen];
+    };
+    
+    enum Bootloader_TpLinTblIdxType
+    {
+        BOOTLOADER_TP_LIN_TBL_IDX_MSR = 0x00,
+        BOOTLOADER_TP_LIN_TBL_IDX_SRR
+    };
+    
+    enum Bootloader_TpPhyType
+    {
+        BOOTLOADER_TP_PHY_TYPE_CAN = 0x00,
+        BOOTLOADER_TP_PHY_TYPE_LIN
+    };
+    
+    enum Bootloader_TpTransferStateType 
+    {
+        BOOTLOADER_TP_TRANSFER_STATE_NONE = 0x00,
+        BOOTLOADER_TP_TRANSFER_STATE_MSR_DOING,
+        BOOTLOADER_TP_TRANSFER_STATE_MSR_DONE,
+        BOOTLOADER_TP_TRANSFER_STATE_SRR_DOING,
+        BOOTLOADER_TP_TRANSFER_STATE_SRR_DONE,
+        BOOTLOADER_TP_TRANSFER_STATE_SRR_TIMEOUT,
+        BOOTLOADER_TP_TRANSFER_STATE_END
+    };
+      
+    
+    long Bootloader_LinSlaveNodeAddr = 0x12;
+    struct Bootloader_TpBufferType bootloader_TpDataBuff;
+    enum Bootloader_TpPhyType bootloader_TpPhy;
+    long linTblSwDurationCnt = 0;
+    long linTblSwDuration = 0;
+    enum Bootloader_TpTransferStateType Bootloader_TpTransferState = BOOTLOADER_TP_TRANSFER_STATE_NONE;
+}
+
+void Bootloader_ComInit(void)
+{
+    bootloader_TpPhy = BOOTLOADER_TP_PHY_TYPE_LIN;
+    Bootloader_ActiveLinTblScheduler(0);
+    Bootloader_LinTblSwitch(BOOTLOADER_TP_LIN_TBL_IDX_MSR);
+    Bootloader_ActiveLinTblScheduler(1);
+}
+
+enum Bootloader_TpPhyType Bootloader_GetTpPhyType(void)
+{
+    return bootloader_TpPhy;
+}
+
+/*************************************************************************************************************
+        CAN Communication
+*************************************************************************************************************/
+
+
+/*************************************************************************************************************
+        LIN Communication
+*************************************************************************************************************/
+
+void Bootloader_TpRx(byte data[], long count)
+{
+    /* Indicates the reception of data */
+    if(count > 0)
+    {
+        bootloader_TpDataBuff.rxByteCnt = count;
+        memcpy(bootloader_TpDataBuff.rxBuff, data, bootloader_TpDataBuff.rxByteCnt);
+        Bootloader_SetFlowState(BOOTLOADER_FLOW_STATE_OK);
+    }
+}
+
+void Bootloader_ActiveLinTblScheduler(byte actived)
+{
+    if(actived == 0x00)
+    {
+        linStopScheduler();
+    }
+    else
+    {
+        linStartScheduler();
+    }
+}
+
+void Bootloader_LinTblSwitch(enum Bootloader_TpLinTblIdxType linTblIdx)
+{
+    long currentTblIdx = 0;
+    
+    currentTblIdx = 0;
+
+    switch(linTblIdx)
+    {
+        case BOOTLOADER_TP_LIN_TBL_IDX_MSR:
+          Bootloader_TpTransferState = BOOTLOADER_TP_TRANSFER_STATE_MSR_DOING;
+          currentTblIdx = linChangeSchedTable(0);
+          break;
+          
+        case BOOTLOADER_TP_LIN_TBL_IDX_SRR:
+          Bootloader_TpTransferState = BOOTLOADER_TP_TRANSFER_STATE_SRR_DOING;
+          currentTblIdx = linChangeSchedTable(1);
+          break;
+          
+        default:
+          break;
+    } 
+    
+}
+
+enum Bootloader_TpTransferStateType Bootloader_GetTpTransferState(void)
+{
+    return Bootloader_TpTransferState;
+}
+
+void Bootloader_SetTpTransferState(enum Bootloader_TpTransferStateType transferState)
+{
+    Bootloader_TpTransferState = transferState;
+}
+
+void LINtp_DataInd(long count, DWORD nad)
+{
+  /* Indicates the reception of data */
+    byte rxBuffer[4096];
+
+    LINtp_GetRxData(rxBuffer, count);
+    if(nad == Bootloader_LinSlaveNodeAddr)
+    {
+        Bootloader_TpRx(rxBuffer, count);
+    }
+}
+
+void LINtp_DataCon(long count)
+{
+    /* Number of bytes sent */
+    /* Receives the number of data bytes successfully sent */
+    Bootloader_TpTransferState = BOOTLOADER_TP_TRANSFER_STATE_MSR_DONE;
+}
+
+
+void LINtp_FCPreTransmit( BYTE fcData[])
+{
+    /* Each FlowControl frame is forwarded to this callback function before it is sent */ 
+}
+
+void LINtp_FirstFrameIndication(long sender, long receiver, long announcedLen)
+{
+    /* Indicates the start of a segmented reception */
+}
+
+void LINtp_ErrorInd(int error)
+{
+    /* Called when an error occurs in the TP layer */
+}
+
+
+
+void Bootloader_TpTx(byte txMsg[], long txByteNums, long tblSwDuration)
+{ 
+    /* Update the delay time from now that the mater request slave to response the current request */
+    linTblSwDuration = tblSwDuration;
+    
+    Bootloader_LinTblSwitch(BOOTLOADER_TP_LIN_TBL_IDX_MSR);
+    LINtp_DataReq(txMsg, txByteNums, Bootloader_LinSlaveNodeAddr);
+}
+
+
+void Bootloader_SetLinTblSwitchTime(byte period_ms)
+{
+    linTblSwDurationCnt += period_ms;
+}
+
+byte Bootloader_GetLinTblSwitchTimeOut(void)
+{
+    byte swEn = 0;
+    
+    swEn = 0;
+    
+    if(linTblSwDurationCnt >= linTblSwDuration)
+    {
+        linTblSwDurationCnt = 0;
+        swEn = 0x01;
+    }
+  
+    return swEn;
+}

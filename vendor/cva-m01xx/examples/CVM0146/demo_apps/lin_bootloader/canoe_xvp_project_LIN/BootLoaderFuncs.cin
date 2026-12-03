@@ -1,0 +1,645 @@
+/*@!Encoding:1252*/
+includes
+{
+
+}
+
+variables
+{
+}
+
+
+void Bootloader_Init(void)
+{
+  gBootCb.pgmInfo.pgmStartAddr = 0;
+  gBootCb.pgmInfo.pgmSize = 0;
+  gBootCb.pgmInfo.pgmCnt = 0;
+  gBootCb.pgmInfo.pgmSn = 0;
+  gBootCb.pgmObject = E_PGM_OBJECT_NONE;
+  // write("Bootloader_Init gBootCb.bootMainState is %d",gBootCb.bootMainState);
+  gBootCb.bootMainState = E_BOOT_STATE_INIT;
+  // write("Bootloader_Init after gBootCb.bootMainState is %d",gBootCb.bootMainState);
+  gBootCb.bootSubState = E_BOOT_SUBSTATE_NONE;
+  gBootCb.bootCmdOpState = E_BOOT_CMD_OP_IDLE;
+  gBootCb.timeOutCnt = 0;
+  
+  bootEmergencyInfo.emergeBootReq = E_EMERGE_BOOT_ST_IDLE;
+  bootEmergencyInfo.emergeBootBtnPressTimeCnt = 0;
+  bootEmergencyInfo.emergencyBootReqPeriodCnt = 0;
+  bootEmergencyInfo.emergencyBootReqRetryCnt = 0;
+  
+  udsInfo.currentSid = 0;
+  udsInfo.routineResult = E_ROUTINE_RESULT_NONE;
+  udsInfo.waitForResponseTimeCnt = 0;
+  udsInfo.tmp_cnt = 0;
+  // CanTp_ComInit();
+  LinTp_ComInit(); 
+}
+
+void Bootloader_SetEcuResp(enum E_BootCmdOpState runState)
+{
+  gBootCb.bootCmdOpState = runState;
+  gBootCb.timeOutCnt = 0;
+}
+
+enum E_BootCmdOpState Bootloader_GetEcuResp(void)
+{
+  return gBootCb.bootCmdOpState;
+}
+
+void Bootloader_TimingProcess(byte ms_period)
+{
+  /* wait for response from ECU if need ecu responsed */
+  if(Bootloader_GetEcuResp() == E_BOOT_CMD_OP_REQ)
+  {
+    gBootCb.timeOutCnt += ms_period;
+    if(gBootCb.timeOutCnt >= tpResponseTimeOut)
+    {
+      // write("gBootCb.timeOutCnt is %ld,then timeout error",gBootCb.timeOutCnt);
+      gBootCb.bootMainState = E_BOOT_STATE_END;
+      gBootCb.bootSubState = E_BOOT_SUBSTATE_ERR;
+      Bootloader_SetEcuResp(E_BOOT_CMD_OP_IDLE);
+    }
+  }
+  else
+  {
+    
+  }
+  
+  if(gBootCb.bootMainState != E_BOOT_STATE_END )
+  {
+    if(Bootloader_GetEcuResp() != E_BOOT_CMD_OP_RESP)
+    {
+      udsInfo.waitForResponseTimeCnt++;
+    }
+  }
+}
+
+void Bootloader_StatePrePgm(void)
+{
+  switch(gBootCb.bootSubState)
+  {
+    case E_BOOT_SUBSTATE_NONE:
+      if(Bootloader_GetEcuResp() == E_BOOT_CMD_OP_IDLE)
+      {
+        Uds_DiagSessionExtendRequest();
+        Bootloader_SetEcuResp(E_BOOT_CMD_OP_REQ);
+        gBootCb.bootSubState = E_BOOT_SUBSTATE_EXTEND_SESSION;
+        Display_OutputView("Request enter into extended session mode...");
+      }
+      break;
+      
+    case E_BOOT_SUBSTATE_EXTEND_SESSION:
+      if(Bootloader_GetEcuResp() == E_BOOT_CMD_OP_RESP)
+      {
+        Display_OutputView("Request to enter into extended session mode succeeded ");
+        Uds_DiagTestPresent();
+        Bootloader_SetEcuResp(E_BOOT_CMD_OP_REQ);
+        gBootCb.bootSubState = E_BOOT_SUBSTATE_TEST_PRESENT;
+      }
+      break;
+      
+    case E_BOOT_SUBSTATE_TEST_PRESENT:
+      if(Bootloader_GetEcuResp() == E_BOOT_CMD_OP_RESP)
+      {
+        Uds_DiagDisableDtcRequest();
+        Bootloader_SetEcuResp(E_BOOT_CMD_OP_REQ);
+        gBootCb.bootSubState = E_BOOT_SUBSTATE_DISABLE_DTC;
+        Display_OutputView("Request to turn off DTC diagnosis...");
+      }
+      break;
+      
+    case E_BOOT_SUBSTATE_DISABLE_DTC:
+      if(Bootloader_GetEcuResp() == E_BOOT_CMD_OP_RESP)
+      {
+        Display_OutputView("Request to turn off DTC diagnosis succeeded ");
+        Uds_DiagDisableComRequest();
+        Bootloader_SetEcuResp(E_BOOT_CMD_OP_REQ);
+        gBootCb.bootSubState = E_BOOT_SUBSTATE_DISABLE_COM;
+        Display_OutputView("Request to close communication...");
+      }
+      break;
+      
+    case E_BOOT_SUBSTATE_DISABLE_COM:
+      if(Bootloader_GetEcuResp() == E_BOOT_CMD_OP_RESP)
+      {
+        Display_OutputView("Request to close communication succeeded ");
+        
+        Uds_DiagSessionPgmRequest();
+        Bootloader_SetEcuResp(E_BOOT_CMD_OP_REQ);
+        gBootCb.bootSubState = E_BOOT_SUBSTATE_PGM_SESSION;
+        Display_OutputView("Request to enter programming mode..");
+      }
+      break;
+      
+     case E_BOOT_SUBSTATE_PGM_SESSION:
+      if(Bootloader_GetEcuResp() == E_BOOT_CMD_OP_RESP)
+      {
+        Display_OutputView("Requested to enter programming mode succeeded");
+        Bootloader_SetEcuResp(E_BOOT_CMD_OP_IDLE);
+        udsInfo.waitForResponseTimeCnt = 0;
+      }
+      else
+      {
+        if(udsInfo.waitForResponseTimeCnt >= AppJumpToBootDuration)
+        {
+          udsInfo.waitForResponseTimeCnt = 0;
+          Uds_DiagSecuritySeedRequest();
+          Bootloader_SetEcuResp(E_BOOT_CMD_OP_REQ);
+          gBootCb.bootSubState = E_BOOT_SUBSTATE_SECURITY_SEED_REQ;
+          Display_OutputView("Request Seed...");
+        }
+      } 
+    // case E_BOOT_SUBSTATE_PGM_SESSION:
+    //   if(Bootloader_GetEcuResp() == E_BOOT_CMD_OP_RESP)
+    //   {
+    //     Display_OutputView("Requested to enter programming mode succeeded");
+    //     Uds_DiagSecuritySeedRequest();
+    //     Bootloader_SetEcuResp(E_BOOT_CMD_OP_REQ);
+    //     // gBootCb.bootSubState = E_BOOT_SUBSTATE_PGM_SESSION;
+    //     // udsInfo.waitForResponseTimeCnt = 0;
+    //     gBootCb.bootSubState = E_BOOT_SUBSTATE_SECURITY_SEED_REQ;
+    //     Display_OutputView("Request Seed...");
+    //   }
+    //   break;
+      
+    case E_BOOT_SUBSTATE_SECURITY_SEED_REQ:
+      if(Bootloader_GetEcuResp() == E_BOOT_CMD_OP_RESP)
+      {
+        Display_OutputView("Request Seed succeeded");
+        Uds_DiagSecurityKeyConfirmRequest();
+        Bootloader_SetEcuResp(E_BOOT_CMD_OP_REQ);
+        gBootCb.bootSubState = E_BOOT_SUBSTATE_SECURITY_KEY;
+        Display_OutputView("Request Key Verification...");
+      }
+      break;
+      
+    case E_BOOT_SUBSTATE_SECURITY_KEY:
+      if(Bootloader_GetEcuResp() == E_BOOT_CMD_OP_RESP)
+      {
+        Display_OutputView("Key Verification succeeded");
+       
+        gBootCb.bootSubState = E_BOOT_SUBSTATE_NONE;
+        Bootloader_SetEcuResp(E_BOOT_CMD_OP_IDLE);
+        gBootCb.bootMainState = E_BOOT_STATE_PGM;
+        gBootCb.pgmObject = E_PGM_OBJECT_FLASH_DRIVER;
+        // gBootCb.pgmObject = E_PGM_OBJECT_APP;
+        gBootCb.pgmInfo.pgmSize = 0;
+        gBootCb.pgmInfo.pgmStartAddr = 0;
+        gBootCb.pgmInfo.pgmSn = 0;
+        gBootCb.pgmInfo.pgmCnt = 0;
+      }
+      break;
+      
+    default:
+      break;
+  }
+}
+
+void Bootloader_StatePgm(void)
+{
+  // write("gBootCb.bootSubState is %d ",gBootCb.bootSubState);
+  switch(gBootCb.bootSubState)
+  {
+    case E_BOOT_SUBSTATE_NONE:
+      if(Bootloader_GetEcuResp() == E_BOOT_CMD_OP_IDLE)
+      {
+        Display_OutputView("Request to erase memory....");
+        Uds_DiagRoutineStartErase();
+        Bootloader_SetEcuResp(E_BOOT_CMD_OP_REQ);
+        gBootCb.bootSubState = E_BOOT_SUBSTATE_ERASE_REQ;
+      }
+      break;
+      
+    case E_BOOT_SUBSTATE_ERASE_REQ:
+      if(Bootloader_GetEcuResp() == E_BOOT_CMD_OP_RESP)
+      {
+        Display_OutputView("Erasing memory is executed...");
+        udsInfo.routineResult = 0;
+        Uds_DiagRoutineResultErase();
+        Bootloader_SetEcuResp(E_BOOT_CMD_OP_REQ);
+        gBootCb.bootSubState = E_BOOT_SUBSTATE_ERASE_RESULT;
+        Display_OutputView("Query erasing result...");
+      }
+      break;
+      
+    case E_BOOT_SUBSTATE_ERASE_RESULT:
+      if(Bootloader_GetEcuResp() == E_BOOT_CMD_OP_RESP)
+      {
+        if(udsInfo.routineResult == E_ROUTINE_RESULT_OK)
+        {
+          udsInfo.routineResult = E_ROUTINE_RESULT_NONE;
+          Display_OutputView("Erase memory succeed..");
+          Uds_DiagDownloadRequest();
+          Bootloader_SetEcuResp(E_BOOT_CMD_OP_REQ);
+          gBootCb.bootSubState = E_BOOT_SUBSTATE_DOWNLOAD_REQ;
+          Display_OutputView("Download request...");
+        }
+        else if(udsInfo.routineResult == E_ROUTINE_RESULT_DOING)
+        {
+          udsInfo.routineResult = E_ROUTINE_RESULT_NONE;
+          Display_OutputView("Query erasing result again...");
+          udsInfo.waitForResponseTimeCnt = 0;
+          Uds_DiagRoutineResultErase();
+          Bootloader_SetEcuResp(E_BOOT_CMD_OP_REQ);
+          gBootCb.bootSubState = E_BOOT_SUBSTATE_ERASE_RESULT;
+        }
+        else if(udsInfo.routineResult == E_ROUTINE_RESULT_ERR)
+        {
+          udsInfo.routineResult = E_ROUTINE_RESULT_NONE;
+          Display_OutputView("Erase memory failed...");
+          Bootloader_SetEcuResp(E_BOOT_CMD_OP_IDLE);
+          gBootCb.bootSubState = E_BOOT_SUBSTATE_ERR;
+        }
+      }
+      break;
+      
+    case E_BOOT_SUBSTATE_DOWNLOAD_REQ:
+      if(Bootloader_GetEcuResp() == E_BOOT_CMD_OP_RESP)
+      {
+        Display_OutputView("Download Preliminary preparation work ready");
+        Uds_DiagTransferData();
+        Bootloader_SetEcuResp(E_BOOT_CMD_OP_REQ);
+        gBootCb.bootSubState = E_BOOT_SUBSTATE_TRANSFER_DATA;
+        Display_OutputView("FlashDriver or Data block is being transfered...");
+      }
+      break;
+      
+    case E_BOOT_SUBSTATE_TRANSFER_DATA:
+    //  Display_OutputView("case E_BOOT_SUBSTATE_TRANSFER_DATA");
+      if(Bootloader_GetEcuResp() == E_BOOT_CMD_OP_RESP)
+      {
+        if(gBootCb.pgmInfo.pgmCnt >= gBootCb.pgmInfo.pgmSize)
+        {
+          if(gBootCb.pgmObject == E_PGM_OBJECT_FLASH_DRIVER)
+          {
+            Display_OutputView("FlashDriver download has been finished");
+            Uds_DiagRoutineStartFlashDriverCheck();
+            Bootloader_SetEcuResp(E_BOOT_CMD_OP_REQ);
+            gBootCb.bootMainState = E_BOOT_STATE_POST_PGM;
+            gBootCb.bootSubState = E_BOOT_SUBSTATE_FLASHDRIVER_CHECK_START;
+          }
+          else
+          {
+            // Display_OutputView("All data blocks have been transfered currently");
+            Display_OutputView("All usefull data blocks have been transfered currently");
+            // Display_UpdateProgress(100);
+            // Uds_DiagTransferExitRequest();
+            // Bootloader_SetEcuResp(E_BOOT_CMD_OP_REQ);
+            gBootCb.bootSubState = E_BOOT_SUBSTATE_TRANSFER_CRC_ADDR;
+            // Display_OutputView("Request to exit the current Download process !");
+            Display_OutputView("Request to the state to transfer last block with CRC !");
+          }
+        }
+        else
+        {
+          if(gBootCb.pgmObject != E_PGM_OBJECT_FLASH_DRIVER)
+          {
+            byte process = 0;
+            
+            Display_OutputView("Data block is being transfered ...");
+            process = ((gBootCb.pgmInfo.pgmCnt * 100) / (gBootCb.pgmInfo.pgmSize+AppBlockSize));
+            Display_UpdateProgress(process);
+          }
+          else
+          {
+            Display_OutputView("FlashDriver is being transfered ... ");
+          }
+          
+          Uds_DiagTransferData();
+          Bootloader_SetEcuResp(E_BOOT_CMD_OP_REQ);
+          // gBootCb.bootSubState = E_BOOT_SUBSTATE_TRANSFER_CRC;
+        }
+      }
+      break;
+    
+      case E_BOOT_SUBSTATE_TRANSFER_CRC_ADDR:
+    // writeEx(newPage,4,"E_BOOT_SUBSTATE_TRANSFER_CRC \n");
+      if(Bootloader_GetEcuResp() == E_BOOT_CMD_OP_RESP)
+      {
+        Display_OutputView("To transfer the last data block addr with CRC ");
+        writeEx(newPage,4,"To transfer the last data block addr with CRC \n");
+        Uds_DiagDownloadRequest_CRCAddr();
+        Bootloader_SetEcuResp(E_BOOT_CMD_OP_REQ);
+        gBootCb.bootSubState = E_BOOT_SUBSTATE_TRANSFER_CRC_DATA;
+        writeEx(newPage,4,"the last data block addr has been transfered \n");
+        Display_OutputView(" the last data block  addr has been transfered...");
+      }
+      break;
+    
+    case E_BOOT_SUBSTATE_TRANSFER_CRC_DATA:
+    // writeEx(newPage,4,"E_BOOT_SUBSTATE_TRANSFER_CRC \n");
+      if(Bootloader_GetEcuResp() == E_BOOT_CMD_OP_RESP)
+      {
+        Display_OutputView("To transfer the last data block with Uds_DiagTransferData_CRCData ");
+        writeEx(newPage,4,"To transfer the last data block with Uds_DiagTransferData_CRCData \n");
+        Uds_DiagTransferData_CRCData();
+        if(gBootCb.pgmObject != E_PGM_OBJECT_FLASH_DRIVER)
+        {
+          byte process = 0;
+          
+          Display_OutputView("Data block is being transfered ...");
+          process = (((gBootCb.pgmInfo.pgmSize + (gBootCb.pgmInfo.pgmCnt-(gFileDataInfo.appCodeSize- gBootCb.pgmInfo.pgmBlockSize))) * 100) / (gBootCb.pgmInfo.pgmSize+AppBlockSize));
+          Display_UpdateProgress(process);
+        }
+        else
+        {
+          Display_OutputView("FlashDriver has been transfered ... ");
+        }
+        Bootloader_SetEcuResp(E_BOOT_CMD_OP_REQ);
+        gBootCb.bootSubState = E_BOOT_SUBSTATE_TRANSFER_EXIT;
+        writeEx(newPage,4,"the last data block has been transfered \n");
+        Display_OutputView(" the last data block has been transfered...");
+
+      }
+      break;
+      
+    case E_BOOT_SUBSTATE_TRANSFER_EXIT:
+      if(Bootloader_GetEcuResp() == E_BOOT_CMD_OP_RESP)
+      {
+        Display_OutputView("Stop the current download process..");
+        gBootCb.bootSubState = E_BOOT_SUBSTATE_NONE;
+        Bootloader_SetEcuResp(E_BOOT_CMD_OP_IDLE);
+        gBootCb.bootMainState = E_BOOT_STATE_POST_PGM;
+      }
+      break;
+      
+    default:
+      break;
+  }
+}
+
+void Bootloader_StatePostPgm(void)
+{
+  switch(gBootCb.bootSubState)
+  {
+    case E_BOOT_SUBSTATE_NONE:
+      if(Bootloader_GetEcuResp() == E_BOOT_CMD_OP_IDLE)
+      {
+        if(gBootCb.pgmObject == E_PGM_OBJECT_FLASH_DRIVER)
+        {
+          udsInfo.routineResult = E_ROUTINE_RESULT_NONE;
+          Display_OutputView("Request to verified FlashDriver..");
+          Uds_DiagRoutineStartFlashDriverCheck();
+          Bootloader_SetEcuResp(E_BOOT_CMD_OP_REQ);
+          gBootCb.bootSubState = E_BOOT_SUBSTATE_FLASHDRIVER_CHECK_START;
+        }
+        else
+        {
+          Display_OutputView("Request to start Data Validify check..");
+          Uds_DiagRoutineStartValidify();
+          Bootloader_SetEcuResp(E_BOOT_CMD_OP_REQ);
+          gBootCb.bootSubState = E_BOOT_SUBSTATE_VALIDIFY_START;
+        }
+      }
+      break;
+      
+    case E_BOOT_SUBSTATE_FLASHDRIVER_CHECK_START:
+      if(Bootloader_GetEcuResp() == E_BOOT_CMD_OP_RESP)
+      {
+        Display_OutputView("FlashDriver verifying..");
+        Uds_DiagRoutineResultFlashDriverCheck();
+        Bootloader_SetEcuResp(E_BOOT_CMD_OP_REQ);
+        gBootCb.bootSubState = E_BOOT_SUBSTATE_FLASHDRIVER_CHECK_RESULT;
+        
+      }
+      break;
+      
+    case E_BOOT_SUBSTATE_FLASHDRIVER_CHECK_RESULT:
+      if(Bootloader_GetEcuResp() == E_BOOT_CMD_OP_RESP)
+      {
+        if(gBootCb.pgmObject == E_PGM_OBJECT_FLASH_DRIVER)
+        {
+          if(udsInfo.routineResult == E_ROUTINE_RESULT_OK)
+          {
+            udsInfo.routineResult = E_ROUTINE_RESULT_NONE;
+            Display_OutputView("FlashDriver verified pass..");
+            Bootloader_SetEcuResp(E_BOOT_CMD_OP_IDLE);
+            gBootCb.pgmObject = E_PGM_OBJECT_APP;
+            gBootCb.bootMainState = E_BOOT_STATE_PGM;
+            gBootCb.bootSubState = E_BOOT_SUBSTATE_NONE;
+          }
+          else if(udsInfo.routineResult == E_ROUTINE_RESULT_DOING)
+          {
+            udsInfo.routineResult = E_ROUTINE_RESULT_NONE;
+            Display_OutputView("FlashDriver is being verified..");
+            Uds_DiagRoutineResultFlashDriverCheck();
+            Bootloader_SetEcuResp(E_BOOT_CMD_OP_REQ);
+            gBootCb.bootSubState = E_BOOT_SUBSTATE_FLASHDRIVER_CHECK_RESULT;
+          }
+          else if(udsInfo.routineResult == E_ROUTINE_RESULT_ERR)
+          {
+            udsInfo.routineResult = E_ROUTINE_RESULT_NONE;
+            Display_OutputView("FlashDriver verified not pass..");
+            Bootloader_SetEcuResp(E_BOOT_CMD_OP_IDLE);
+            gBootCb.bootSubState = E_BOOT_SUBSTATE_ERR;
+          }
+          else
+          {
+            
+          }
+        }
+        else
+        {
+          if(udsInfo.waitForResponseTimeCnt >= cmdPollingCnt)
+          {
+            udsInfo.routineResult = E_ROUTINE_RESULT_NONE;
+            Display_OutputView("query the result of FlashDriver Verification...");
+            udsInfo.waitForResponseTimeCnt = 0;
+            Uds_DiagRoutineResultFlashDriverCheck();
+            Bootloader_SetEcuResp(E_BOOT_CMD_OP_REQ);
+            gBootCb.bootSubState = E_BOOT_SUBSTATE_FLASHDRIVER_CHECK_RESULT;
+          }
+        }
+      }
+      break;
+      
+    case E_BOOT_SUBSTATE_VALIDIFY_START:
+      if(Bootloader_GetEcuResp() == E_BOOT_CMD_OP_RESP)
+      {
+         Display_OutputView("Request to inquiry the result of Data Validify check....");
+        //  if(udsInfo.waitForResponseTimeCnt >= 200)
+         {
+          Uds_DiagRoutineResultValidify();
+          Bootloader_SetEcuResp(E_BOOT_CMD_OP_REQ);
+          gBootCb.bootSubState = E_BOOT_SUBSTATE_VALIDIFY_RESULT;
+         }
+      }
+      break;
+      
+    case E_BOOT_SUBSTATE_VALIDIFY_RESULT:
+      if(Bootloader_GetEcuResp() == E_BOOT_CMD_OP_RESP)
+      {
+        Display_OutputView("if(Bootloader_GetEcuResp() == E_BOOT_CMD_OP_RESP).");
+        if(udsInfo.routineResult == E_ROUTINE_RESULT_OK)
+        {
+          udsInfo.routineResult = E_ROUTINE_RESULT_NONE;
+          Display_OutputView("Data Validify Check pass.");
+          
+#if 0
+          Display_OutputView("Request to start Data Integrity check...");
+          Uds_DiagRoutineStartVerifyIntegrity();
+          Bootloader_SetEcuResp(E_BOOT_CMD_OP_REQ);
+          gBootCb.bootSubState = E_BOOT_SUBSTATE_VERIFY_INTEGRITY_START;
+          
+#else
+          Uds_DiagEcuResetRequest();
+          Bootloader_SetEcuResp(E_BOOT_CMD_OP_REQ);
+          gBootCb.bootSubState = E_BOOT_SUBSTATE_RESET;
+#endif
+        }
+        else if(udsInfo.routineResult == E_ROUTINE_RESULT_DOING)
+        {
+          Display_OutputView("Data Validify Check is doing...");
+          Uds_DiagRoutineResultValidify();
+          Bootloader_SetEcuResp(E_BOOT_CMD_OP_REQ);
+          gBootCb.bootSubState = E_BOOT_SUBSTATE_VALIDIFY_RESULT;
+        }
+        else if(udsInfo.routineResult == E_ROUTINE_RESULT_ERR)
+        {
+          Display_OutputView("Data Integrity Checking failed.");
+          Bootloader_SetEcuResp(E_BOOT_CMD_OP_IDLE);
+          gBootCb.bootSubState = E_BOOT_SUBSTATE_ERR;
+        }
+        else
+        {
+          
+        }
+      }
+      else
+      {
+        if(udsInfo.waitForResponseTimeCnt >= cmdPollingCnt)
+        {
+           Display_OutputView("query the result of Data Validify Check...");
+           Uds_DiagRoutineResultValidify();
+           Bootloader_SetEcuResp(E_BOOT_CMD_OP_REQ);
+           gBootCb.bootSubState = E_BOOT_SUBSTATE_VALIDIFY_RESULT;
+        }
+      }
+      break;
+      
+    case E_BOOT_SUBSTATE_VERIFY_INTEGRITY_START:
+      if(Bootloader_GetEcuResp() == E_BOOT_CMD_OP_RESP)
+      {
+        udsInfo.routineResult = E_ROUTINE_RESULT_NONE;
+        // Display_OutputView("Data Integrity Check pass ...");
+        Display_OutputView("Request the result of data consistency verification.");
+        Uds_DiagRoutineResultVerifyIntegrity();
+        Bootloader_SetEcuResp(E_BOOT_CMD_OP_REQ);
+        gBootCb.bootSubState = E_BOOT_SUBSTATE_VERIFY_INTEGRITY_RESULT;
+        
+      }
+      break;
+      
+     case E_BOOT_SUBSTATE_VERIFY_INTEGRITY_RESULT:
+      if(Bootloader_GetEcuResp() == E_BOOT_CMD_OP_RESP)
+      {
+        if(udsInfo.routineResult == E_ROUTINE_RESULT_OK)
+        {
+          udsInfo.routineResult = E_ROUTINE_RESULT_NONE;
+          Display_OutputView("data consistency verification pass...");
+          Uds_DiagEcuResetRequest();
+          Bootloader_SetEcuResp(E_BOOT_CMD_OP_REQ);
+          gBootCb.bootSubState = E_BOOT_SUBSTATE_RESET;
+        }
+        else if(udsInfo.routineResult == E_ROUTINE_RESULT_DOING)
+        {
+          Display_OutputView("Verify Integrity is doing...");
+          udsInfo.routineResult = E_ROUTINE_RESULT_NONE;
+          Uds_DiagRoutineResultVerifyIntegrity();
+          Bootloader_SetEcuResp(E_BOOT_CMD_OP_REQ);
+          gBootCb.bootSubState = E_BOOT_SUBSTATE_VERIFY_INTEGRITY_RESULT;
+          Display_OutputView("Request the result of data consistency verification.");
+        }
+        else if(udsInfo.routineResult == E_ROUTINE_RESULT_ERR)
+        {
+          Display_OutputView("data consistency verification failed ");
+          udsInfo.routineResult = E_ROUTINE_RESULT_NONE;
+          Bootloader_SetEcuResp(E_BOOT_CMD_OP_IDLE);
+          gBootCb.bootSubState = E_BOOT_SUBSTATE_ERR;
+        }
+        else
+        {
+          
+        }
+      }
+      else
+      {
+        if(udsInfo.waitForResponseTimeCnt >= cmdPollingCnt)
+        {
+          Display_OutputView("Confirming the results of data consistency verification...");
+          Uds_DiagRoutineResultVerifyIntegrity();
+          Bootloader_SetEcuResp(E_BOOT_CMD_OP_REQ);
+          gBootCb.bootSubState = E_BOOT_SUBSTATE_VERIFY_INTEGRITY_RESULT;
+        }
+      }
+      break;
+      
+    case E_BOOT_SUBSTATE_RESET:
+      Display_OutputView("Request ECU reset succeed");
+      gBootCb.bootMainState = E_BOOT_STATE_END;
+      gBootCb.bootSubState = E_BOOT_SUBSTATE_END;
+      break; 
+      
+    default:
+      break;
+  }
+}
+
+void Bootloader_StateEnd(void)
+{
+  // write("Bootloader_StateEnd(void) gBootCb.bootMainState is %d",gBootCb.bootMainState);
+  switch(gBootCb.bootSubState)
+  {
+    case E_BOOT_SUBSTATE_END:
+      gBootCb.bootMainState = E_BOOT_STATE_INIT;
+      gBootCb.bootSubState = E_BOOT_SUBSTATE_NONE;
+      Display_UpdateResult(E_TRUE);
+      Display_OutputView("Succeed to write ECU this time!");
+      startDownloadRequest = 0;
+      break;
+      
+    case E_BOOT_SUBSTATE_ERR:
+      gBootCb.bootMainState = E_BOOT_STATE_INIT;
+      gBootCb.bootSubState = E_BOOT_SUBSTATE_NONE;
+      Display_UpdateResult(E_FALSE);
+      Display_OutputView("Failed to write ECU this time!");
+      startDownloadRequest = 0;
+      break;
+      
+    default:
+      break;
+  }
+}
+
+void Bootloader_StateProcess(void)
+{
+  // write("Bootloader_StateProcess(void) gBootCb.bootMainState is %d",gBootCb.bootMainState);
+  switch(gBootCb.bootMainState)
+  {
+    case E_BOOT_STATE_INIT:
+      break;
+      
+    case E_BOOT_STATE_PREPROGRAM:
+      Bootloader_StatePrePgm();
+      break;
+      
+    case E_BOOT_STATE_PGM:
+      Bootloader_StatePgm();
+      break;
+      
+    case E_BOOT_STATE_POST_PGM:
+      Bootloader_StatePostPgm();
+      break;
+      
+    case E_BOOT_STATE_END:
+      Bootloader_StateEnd();
+      break;
+      
+    default:
+      break;
+  }
+}
+
+
+
