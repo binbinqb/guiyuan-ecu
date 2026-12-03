@@ -100,11 +100,9 @@ static int cmd_sys(int argc, char *argv[])
         }
     }
     {
-        static const char *const names[] = { "RUN", "STOP", "STANDBY" };
         hal_power_mode_t m = hal_power_last_wake_mode();
 
-        hal_sh_print("last wake = %s\r\n",
-                     ((unsigned)m < 3U) ? names[m] : "?");
+        hal_sh_print("last wake = %s\r\n", (m == HAL_POWER_MODE_STOP) ? "STOP" : "RUN");
     }
     hal_sh_print("heartbeat = %u ms\r\n", (unsigned)CONFIG_HEARTBEAT_MS);
     hal_sh_print("missed    = %u\r\n", (unsigned)missed_periods);
