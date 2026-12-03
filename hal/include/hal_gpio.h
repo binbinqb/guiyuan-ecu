@@ -240,6 +240,74 @@ int  hal_gpio_read(hal_gpio_handle_t pin);
  */
 void hal_gpio_toggle(hal_gpio_handle_t pin);
 
+/* ── 引脚中断 ─────────────────────────────────────────────────── */
+/**
+ * @brief 中断触发模式（**物理电气**语义，不套用 invt 反相）
+ * @details 业务上的"激活/释放"由上层结合 invt 自行解释，HAL 只表达引脚上
+ *          实际发生的电学事件。
+ */
+typedef enum {
+    HAL_GPIO_IRQ_NONE = 0,   /**< 关闭中断 */
+    HAL_GPIO_IRQ_RISING,     /**< 上升沿 */
+    HAL_GPIO_IRQ_FALLING,    /**< 下降沿 */
+    HAL_GPIO_IRQ_EITHER,     /**< 双边沿 */
+    HAL_GPIO_IRQ_LOW,        /**< 低电平（条件持续满足会反复触发） */
+    HAL_GPIO_IRQ_HIGH        /**< 高电平（同上） */
+} hal_gpio_irq_mode_t;
+
+/**
+ * @brief 中断回调，运行在 ISR 上下文
+ * @param pin 触发的引脚句柄
+ * @warning 不得在回调内调用阻塞接口、printf、I²C 或延时。
+ */
+typedef void (*hal_gpio_irq_callback_t)(hal_gpio_handle_t pin);
+
+/** IRQ 表容量：仅配置了中断的引脚占槽 */
+#ifndef HAL_GPIO_IRQ_MAX
+#define HAL_GPIO_IRQ_MAX  (16U)
+#endif
+
+/**
+ * @brief 配置引脚中断（配置后仍保持关闭，需显式 enable）
+ * @param[in] pin      已就绪的片内 GPIO 句柄
+ * @param[in] mode     触发模式；NONE 表示取消配置并清除回调
+ * @param[in] callback 回调；mode 非 NONE 时不得为 NULL
+ * @retval HAL_OK           配置完成
+ * @retval HAL_ERR_PARAM    句柄非法或参数缺失
+ * @retval HAL_ERR_NOT_READY 引脚未就绪
+ * @retval HAL_ERR_NOT_SUPPORTED 非片内引脚（AIN/AF/外部扩展器）
+ * @retval HAL_ERR_OVERFLOW IRQ 表已满
+ * @note  与回调注册相关的表更新须在中断关闭或等效同步条件下进行。
+ */
+hal_status_t hal_gpio_irq_config(hal_gpio_handle_t pin,
+                                 hal_gpio_irq_mode_t mode,
+                                 hal_gpio_irq_callback_t callback);
+
+/** @brief 使能已配置的引脚中断；未配置返回 @ref HAL_ERR_NOT_INIT */
+hal_status_t hal_gpio_irq_enable(hal_gpio_handle_t pin);
+
+/** @brief 关闭引脚中断（保留回调与模式，可再次使能） */
+hal_status_t hal_gpio_irq_disable(hal_gpio_handle_t pin);
+
+/** @brief 清除该引脚的 pending 标志（W1C，只清本位） */
+hal_status_t hal_gpio_irq_clear(hal_gpio_handle_t pin);
+
+/**
+ * @brief 平台 ISR 分发入口
+ * @param[in] port    端口索引（0~4 = PTA~PTE）
+ * @param[in] pending 该端口的 pending 位图
+ * @note  只对已注册且已使能的位分发并清除；未注册位既不分发也不清除，
+ *        避免掩盖其他模块拥有的中断。
+ */
+void hal_gpio_irq_dispatch(uint8_t port, uint32_t pending);
+
+/* ── 平台后端：中断配置(由 hal_gpio_cvm014x.c 实现) ───────────── */
+/** @brief 设置引脚触发模式；mode=NONE 时关闭 */
+hal_status_t hal_gpio_onchip_irq_set(uint8_t port, uint8_t pin,
+                                     hal_gpio_irq_mode_t mode);
+/** @brief 清除引脚 pending(W1C) */
+hal_status_t hal_gpio_onchip_irq_clear(uint8_t port, uint8_t pin);
+
 /* ── 调试 API ─────────────────────────────────────────────────── */
 #ifdef HAL_GPIO_DEBUG
 /**

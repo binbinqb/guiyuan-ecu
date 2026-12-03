@@ -630,7 +630,23 @@ PORT IRQ
   -> 公共 IRQ dispatch 调用对应 callback(pin)
 ```
 
-仅对已使能的 IRQ 分发，不能误清其他模块拥有的 PORT pending。平台可以维护 port/pin→注册索引的私有表或按 IRQ 配置生成简洁映射；不为每个 GPIO 启动一个 RTOS 任务。ISR 工作有界，不执行 Shell printf、I²C、延时、消抖或应用逻辑。电平中断若条件一直满足可能反复触发，需要根据硬件语义屏蔽、通知上层并显式重新使能。具体 CVM0146 PORT IRQ 向量、触发能力、W1C 行为待 SDK 验证，不虚构寄存器名。
+仅对已使能的 IRQ 分发，不能误清其他模块拥有的 PORT pending。平台可以维护 port/pin→注册索引的私有表或按 IRQ 配置生成简洁映射；不为每个 GPIO 启动一个 RTOS 任务。ISR 工作有界，不执行 Shell printf、I²C、延时、消抖或应用逻辑。电平中断若条件一直满足可能反复触发，需要根据硬件语义屏蔽、通知上层并显式重新使能。
+
+#### CVM0146 平台验证结果（SDK 2-3 实测）
+
+| 项 | 结论 |
+|---|---|
+| IRQ 向量 | **PORTA~E 各自独立**：`PORTA_IRQn=53`、`PORTB=54`、`PORTC=55`、`PORTD=56`、`PORTE=57`。不是共享向量，每个端口一个 Handler |
+| 触发模式 | `PinsDrv_SetPinIntSel(obj, pin, cfg)`，`cfg` 取值：`PINSDRV_DMA_INT_DISABLED=0x0`（关闭）、`INT_LOGIC_ZERO=0x8`（低电平）、`INT_RISING_EDGE=0x9`、`INT_FALLING_EDGE=0xA`、`INT_EITHER_EDGE=0xB`、`INT_LOGIC_ONE=0xC`（高电平） |
+| pending 读取 | `uint32_t PinsDrv_GetPortIntFlag(obj)` 返回**整端口位图**，无单引脚读取接口。ISR 必须用 `pending & 已注册掩码` 限定分发范围 |
+| pending 清除 | 单引脚 `PinsDrv_ClearPinIntFlagCmd(obj, pin)` 按位 W1C；整端口 `PinsDrv_ClearPortIntFlagCmd(obj)`。**只用单引脚版本**，避免清掉其他模块拥有的位 |
+| 关闭中断 | 写 `PINSDRV_DMA_INT_DISABLED`，无独立 enable 位；`hal_gpio_irq_enable/disable` 通过重写该字段实现 |
+
+由此推导的实现约束：
+
+- 关闭中断 = 写入 DISABLED，而**不是**清 NVIC 使能位。NVIC 的 `PORTA_IRQn` 一旦使能，端口内任何已配置的 pin 都可能触发 ISR；因此 ISR 必须按注册表过滤，未注册的 pending 位既不分发也不清除（属其他模块或误触发，清除会掩盖问题）。
+- 电平触发的 HIGH/LOW 在条件持续满足时会反复进入 ISR，软件层需在分发后按上层要求重新使能，不能自旋。
+- pending 位图是端口级的，掩码宽度按端口实际引脚数裁剪，不做跨端口假设。
 
 GPIO 回调是 ISR 上下文。FreeRTOS 若需通知任务，由 Runtime 后端封装允许的 FromISR 操作并校验 IRQ 优先级；裸机只记录事件或更新标志。HAL GPIO 不包含 FreeRTOS.h。回调注册、注销和表更新须在中断关闭或其他有效同步条件下进行；不能边配置边并发分发。
 

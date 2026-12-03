@@ -90,6 +90,25 @@ static void cmd_list(void)
  * @param   argc 参数个数
  * @param   argv 参数数组
  */
+/* 中断事件计数。回调在 ISR 上下文，只做自增，不打印。 */
+static volatile uint32_t s_irq_events;
+
+static void irq_count_cb(hal_gpio_handle_t pin)
+{
+    (void)pin;
+    s_irq_events++;
+}
+
+static hal_gpio_irq_mode_t parse_irq_mode(const char *s)
+{
+    if (strcmp(s, "rising") == 0)  return HAL_GPIO_IRQ_RISING;
+    if (strcmp(s, "falling") == 0) return HAL_GPIO_IRQ_FALLING;
+    if (strcmp(s, "either") == 0)  return HAL_GPIO_IRQ_EITHER;
+    if (strcmp(s, "low") == 0)     return HAL_GPIO_IRQ_LOW;
+    if (strcmp(s, "high") == 0)    return HAL_GPIO_IRQ_HIGH;
+    return HAL_GPIO_IRQ_NONE;
+}
+
 static int shell_gpio(int argc, char *argv[])
 {
     if (argc < 2) {
@@ -97,7 +116,53 @@ static int shell_gpio(int argc, char *argv[])
             "gpio list             — list all pins\r\n"
             "gpio <name>           — read pin\r\n"
             "gpio <name> 0|1       — write pin\r\n"
-            "gpio <name> t         — toggle pin\r\n");
+            "gpio <name> t         — toggle pin\r\n"
+            "gpio irq              — show irq event count\r\n"
+            "gpio irq <name> <rising|falling|either|low|high>\r\n"
+            "gpio irq <name> off   — disable irq\r\n");
+        return 0;
+    }
+
+    if (strcmp(argv[1], "irq") == 0) {
+        hal_status_t st;
+        const hal_gpio_entry_t *p;
+        hal_gpio_irq_mode_t mode;
+
+        if (argc < 3) {
+            hal_sh_print("irq events = %u\r\n", (unsigned)s_irq_events);
+            return 0;
+        }
+        p = find_pin(argv[2]);
+        if (p == NULL) {
+            hal_sh_print("gpio: '%s' not found\r\n", argv[2]);
+            return 0;
+        }
+        if (argc < 4) {
+            hal_sh_print("gpio: need mode (rising|falling|either|low|high|off)\r\n");
+            return 0;
+        }
+        if (strcmp(argv[3], "off") == 0) {
+            (void)hal_gpio_irq_disable(p);
+            hal_sh_print("%s irq off, events = %u\r\n",
+                         argv[2], (unsigned)s_irq_events);
+            return 0;
+        }
+
+        mode = parse_irq_mode(argv[3]);
+        if (mode == HAL_GPIO_IRQ_NONE) {
+            hal_sh_print("gpio: unknown mode '%s'\r\n", argv[3]);
+            return 0;
+        }
+        st = hal_gpio_irq_config(p, mode, irq_count_cb);
+        if (st == HAL_OK) {
+            st = hal_gpio_irq_enable(p);
+        }
+        if (st != HAL_OK) {
+            hal_sh_print("%s irq %s failed (%d)\r\n", argv[2], argv[3], (int)st);
+            return 0;
+        }
+        hal_sh_print("%s irq %s armed, events = %u\r\n",
+                     argv[2], argv[3], (unsigned)s_irq_events);
         return 0;
     }
 
@@ -133,6 +198,8 @@ static int shell_gpio(int argc, char *argv[])
 
     hal_sh_print( "gpio: invalid arg '%s' (use 0, 1, or t)\r\n", argv[2]);
 
-    return 0;}
+    return 0;
+}
 
-HAL_SH_EXPORT_CMD(gpio, shell_gpio, "gpio -- list | name [0|1|t]");
+HAL_SH_EXPORT_CMD(gpio, shell_gpio,
+                  "gpio -- list | name [0|1|t] | irq [name mode|off]");

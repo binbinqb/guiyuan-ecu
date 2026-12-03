@@ -18,6 +18,18 @@
 #include "hal_gpio.h"
 #include <string.h>
 
+/* ── 引脚中断表（仅配置过中断的引脚占槽）─────────────────────────
+ * 描述符在 ROM 里是 const，回调只能存在运行期表中。槽位按 port/pin 匹配，
+ * 与描述符段位置解耦：新增/删除引脚不影响已有注册。 */
+typedef struct {
+    hal_gpio_handle_t      pin;      /**< NULL 表示空槽 */
+    hal_gpio_irq_callback_t cb;
+    hal_gpio_irq_mode_t    mode;     /**< NONE = 已取消 */
+    uint8_t                enabled;  /**< 1 = 中断已使能 */
+} gpio_irq_slot_t;
+
+static gpio_irq_slot_t s_irq_slots[HAL_GPIO_IRQ_MAX];
+
 /* ── 链接器自动生成的段边界符号 ── */
 #if defined(__CC_ARM) || (defined(__ARMCC_VERSION) && __ARMCC_VERSION >= 6000000)
     extern const unsigned int gpio_pins$$Base;
@@ -270,3 +282,182 @@ void hal_gpio_foreach(hal_gpio_visitor_t visitor)
 }
 
 #endif /* HAL_GPIO_DEBUG */
+
+/* ── 引脚中断 ─────────────────────────────────────────────────── */
+
+/**
+ * @brief 取句柄对应的片内 port/pin
+ * @return HAL_OK 可用；否则该引脚不支持原生中断
+ */
+static hal_status_t irq_target(hal_gpio_handle_t pin, uint8_t *port, uint8_t *pin_no)
+{
+    size_t idx;
+
+    if (!is_valid_handle(pin)) {
+        return HAL_ERR_PARAM;
+    }
+    if (pin->backend != HAL_GPIO_BE_ONCHIP) {
+        return HAL_ERR_NOT_SUPPORTED;   /* 扩展器/mux 无逐脚原生 IRQ */
+    }
+    idx = (size_t)(pin - GPIO_START);
+    *port   = s_onchip_ctx[idx].port;
+    *pin_no = s_onchip_ctx[idx].pin;
+    return HAL_OK;
+}
+
+static gpio_irq_slot_t *irq_find(hal_gpio_handle_t pin)
+{
+    uint16_t i;
+
+    for (i = 0U; i < HAL_GPIO_IRQ_MAX; i++) {
+        if (s_irq_slots[i].pin == pin) {
+            return &s_irq_slots[i];
+        }
+    }
+    return NULL;
+}
+
+hal_status_t hal_gpio_irq_config(hal_gpio_handle_t pin,
+                                 hal_gpio_irq_mode_t mode,
+                                 hal_gpio_irq_callback_t callback)
+{
+    gpio_irq_slot_t *slot;
+    uint8_t port;
+    uint8_t pin_no;
+    uint16_t i;
+    hal_status_t st;
+
+    st = irq_target(pin, &port, &pin_no);
+    if (st != HAL_OK) {
+        return st;
+    }
+    if ((mode != HAL_GPIO_IRQ_NONE) && (callback == NULL)) {
+        return HAL_ERR_PARAM;
+    }
+
+    slot = irq_find(pin);
+    if (slot == NULL) {
+        if (mode == HAL_GPIO_IRQ_NONE) {
+            return HAL_OK;      /* 本就没配置，取消是空操作 */
+        }
+        /* 表满属结构配置错误，不静默丢弃 */
+        for (i = 0U; i < HAL_GPIO_IRQ_MAX; i++) {
+            if (s_irq_slots[i].pin == NULL) {
+                slot = &s_irq_slots[i];
+                break;
+            }
+        }
+        if (slot == NULL) {
+            return HAL_ERR_OVERFLOW;
+        }
+    }
+
+    /* 先关硬件再改表：避免"表已换、硬件仍按旧模式触发"的窗口 */
+    st = hal_gpio_onchip_irq_set(port, pin_no, HAL_GPIO_IRQ_NONE);
+    if (st != HAL_OK) {
+        return st;
+    }
+    (void)hal_gpio_onchip_irq_clear(port, pin_no);
+
+    if (mode == HAL_GPIO_IRQ_NONE) {
+        slot->pin     = NULL;
+        slot->cb      = NULL;
+        slot->mode    = HAL_GPIO_IRQ_NONE;
+        slot->enabled = 0U;
+        return HAL_OK;
+    }
+
+    if (hal_gpio_onchip_irq_set(port, pin_no, mode) != HAL_OK) {
+        return HAL_ERR_NOT_SUPPORTED;
+    }
+
+    slot->pin     = pin;
+    slot->cb      = callback;
+    slot->mode    = mode;
+    slot->enabled = 0U;      /* 配置后保持关闭，由 enable 显式打开 */
+    return HAL_OK;
+}
+
+hal_status_t hal_gpio_irq_enable(hal_gpio_handle_t pin)
+{
+    gpio_irq_slot_t *slot = irq_find(pin);
+    uint8_t port;
+    uint8_t pin_no;
+
+    if ((slot == NULL) || (slot->mode == HAL_GPIO_IRQ_NONE)) {
+        return HAL_ERR_NOT_INIT;
+    }
+    if (irq_target(pin, &port, &pin_no) != HAL_OK) {
+        return HAL_ERR_NOT_SUPPORTED;
+    }
+    if (hal_gpio_onchip_irq_set(port, pin_no, slot->mode) != HAL_OK) {
+        return HAL_ERR_HARDWARE;
+    }
+    /* 使能前清掉配置期间攒下的 pending，避免立刻回调一次 */
+    (void)hal_gpio_onchip_irq_clear(port, pin_no);
+    slot->enabled = 1U;
+    return HAL_OK;
+}
+
+hal_status_t hal_gpio_irq_disable(hal_gpio_handle_t pin)
+{
+    gpio_irq_slot_t *slot = irq_find(pin);
+    uint8_t port;
+    uint8_t pin_no;
+
+    if (slot == NULL) {
+        return HAL_ERR_NOT_INIT;
+    }
+    if (irq_target(pin, &port, &pin_no) != HAL_OK) {
+        return HAL_ERR_NOT_SUPPORTED;
+    }
+    slot->enabled = 0U;      /* 先摘表：已在执行的 ISR 不会再分发 */
+    return hal_gpio_onchip_irq_set(port, pin_no, HAL_GPIO_IRQ_NONE);
+}
+
+hal_status_t hal_gpio_irq_clear(hal_gpio_handle_t pin)
+{
+    uint8_t port;
+    uint8_t pin_no;
+    hal_status_t st = irq_target(pin, &port, &pin_no);
+
+    if (st != HAL_OK) {
+        return st;
+    }
+    return hal_gpio_onchip_irq_clear(port, pin_no);
+}
+
+void hal_gpio_irq_dispatch(uint8_t port, uint32_t pending)
+{
+    uint16_t i;
+
+    if (pending == 0U) {
+        return;
+    }
+    for (i = 0U; i < HAL_GPIO_IRQ_MAX; i++) {
+        gpio_irq_slot_t *slot = &s_irq_slots[i];
+        uint8_t slot_port;
+        uint8_t slot_pin;
+
+        if ((slot->pin == NULL) || (slot->enabled == 0U)) {
+            continue;
+        }
+        if (irq_target(slot->pin, &slot_port, &slot_pin) != HAL_OK) {
+            continue;
+        }
+        if ((slot_port != port) || ((pending & (1UL << slot_pin)) == 0U)) {
+            continue;
+        }
+
+        /* 先清本位再回调。电平触发下条件仍满足会立刻再次进入，
+         * 这里同时关掉该脚，由上层显式重新使能，不在 ISR 里自旋。 */
+        (void)hal_gpio_onchip_irq_clear(port, slot_pin);
+        if ((slot->mode == HAL_GPIO_IRQ_LOW) || (slot->mode == HAL_GPIO_IRQ_HIGH)) {
+            (void)hal_gpio_onchip_irq_set(port, slot_pin, HAL_GPIO_IRQ_NONE);
+            slot->enabled = 0U;
+        }
+        if (slot->cb != NULL) {
+            slot->cb(slot->pin);
+        }
+    }
+}

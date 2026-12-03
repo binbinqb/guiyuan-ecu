@@ -312,3 +312,97 @@ const hal_gpio_ops_t hal_gpio_onchip_ops = {
     .read   = cvm014x_read,
     .toggle = cvm014x_toggle,
 };
+/* ── 引脚中断 ─────────────────────────────────────────────────── */
+
+/** 端口 IRQ 向量表（每端口独立，非共享） */
+static const uint16_t s_port_irqn[HAL_GPIO_PORT_MAX] = {
+    (uint16_t)PORTA_IRQn, (uint16_t)PORTB_IRQn, (uint16_t)PORTC_IRQn,
+    (uint16_t)PORTD_IRQn, (uint16_t)PORTE_IRQn,
+};
+
+/** HAL 触发模式 → SDK 触发配置。NONE 映射到 DISABLED，无独立使能位。 */
+static PinsDrv_InterruptConfigType to_pin_int(hal_gpio_irq_mode_t mode)
+{
+    switch (mode) {
+    case HAL_GPIO_IRQ_RISING:  return PINSDRV_INT_RISING_EDGE;
+    case HAL_GPIO_IRQ_FALLING: return PINSDRV_INT_FALLING_EDGE;
+    case HAL_GPIO_IRQ_EITHER:  return PINSDRV_INT_EITHER_EDGE;
+    case HAL_GPIO_IRQ_LOW:     return PINSDRV_INT_LOGIC_ZERO;
+    case HAL_GPIO_IRQ_HIGH:    return PINSDRV_INT_LOGIC_ONE;
+    case HAL_GPIO_IRQ_NONE:
+    default:                   return PINSDRV_DMA_INT_DISABLED;
+    }
+}
+
+hal_status_t hal_gpio_onchip_irq_set(uint8_t port, uint8_t pin,
+                                     hal_gpio_irq_mode_t mode)
+{
+    PinsDrvType *obj;
+
+    if ((port >= HAL_GPIO_PORT_MAX) || (pin > 31U)) {
+        return HAL_ERR_PARAM;
+    }
+    if (s_port_inited[port] == 0U) {
+        return HAL_ERR_NOT_READY;
+    }
+
+    obj = &s_port_obj[port];
+    PinsDrv_SetPinIntSel(obj, pin, to_pin_int(mode));
+
+    /* NVIC 只开一次：关闭某脚中断不等于关整个端口的向量，
+     * 同端口其他引脚可能仍在用。 */
+    if (mode != HAL_GPIO_IRQ_NONE) {
+        NVIC_EnableIRQ((IRQn_Type)s_port_irqn[port]);
+    }
+    return HAL_OK;
+}
+
+hal_status_t hal_gpio_onchip_irq_clear(uint8_t port, uint8_t pin)
+{
+    if ((port >= HAL_GPIO_PORT_MAX) || (pin > 31U)) {
+        return HAL_ERR_PARAM;
+    }
+    if (s_port_inited[port] == 0U) {
+        return HAL_ERR_NOT_READY;
+    }
+    /* 单引脚 W1C：不用 ClearPortIntFlagCmd，避免清掉别人的 pending */
+    PinsDrv_ClearPinIntFlagCmd(&s_port_obj[port], pin);
+    return HAL_OK;
+}
+
+/* 5 个端口向量各自独立。ISR 只读位图并交给框架分发，
+ * 未注册位既不分发也不清除。 */
+void PORTA_Handler(void)
+{
+    if (s_port_inited[0] != 0U) {
+        hal_gpio_irq_dispatch(0U, PinsDrv_GetPortIntFlag(&s_port_obj[0]));
+    }
+}
+
+void PORTB_Handler(void)
+{
+    if (s_port_inited[1] != 0U) {
+        hal_gpio_irq_dispatch(1U, PinsDrv_GetPortIntFlag(&s_port_obj[1]));
+    }
+}
+
+void PORTC_Handler(void)
+{
+    if (s_port_inited[2] != 0U) {
+        hal_gpio_irq_dispatch(2U, PinsDrv_GetPortIntFlag(&s_port_obj[2]));
+    }
+}
+
+void PORTD_Handler(void)
+{
+    if (s_port_inited[3] != 0U) {
+        hal_gpio_irq_dispatch(3U, PinsDrv_GetPortIntFlag(&s_port_obj[3]));
+    }
+}
+
+void PORTE_Handler(void)
+{
+    if (s_port_inited[4] != 0U) {
+        hal_gpio_irq_dispatch(4U, PinsDrv_GetPortIntFlag(&s_port_obj[4]));
+    }
+}
