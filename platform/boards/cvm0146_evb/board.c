@@ -5,6 +5,7 @@
 #include "hal_cmu.h"
 #endif
 #include "cfg_gpio.h"
+#include "core_time.h"
 #include "hal_can.h"
 #include "hal_clock.h"
 #include "hal_comm.h"
@@ -12,6 +13,7 @@
 #include "hal_irq.h"
 #include "hal_sh.h"
 #include "hal_systick.h"
+#include "hal_timer.h"
 #include "hal_uart.h"
 #include "soc.h"
 
@@ -36,6 +38,14 @@ bool board_init(void)
         return false;
     }
     if (hal_systick_init(core_hz, 1U) != 0) {
+        return false;
+    }
+    /* 权威时基：LPIT 自由运行计数。失败就不能继续——
+     * Core Time 没有可信来源，任何依赖时间的逻辑都会失真。 */
+    if (hal_timer_timebase_init() != HAL_OK) {
+        return false;
+    }
+    if (time_init() != HAL_OK) {
         return false;
     }
     hal_irq_init();

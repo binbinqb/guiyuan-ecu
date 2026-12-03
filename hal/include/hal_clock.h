@@ -124,6 +124,7 @@ typedef enum {
     HAL_CLOCK_CMU_PLL  = 40,   /**< CMU 监测 PLL（hal_cmu 用） */
     HAL_CLOCK_CMU_FIRC = 41,   /**< CMU 监测 FIRC（hal_cmu 用） */
     HAL_CLOCK_CMU_SOSC = 42,   /**< CMU 监测 SOSC（hal_cmu 用） */
+    HAL_CLOCK_LPIT     = 43,   /**< LPIT 自由运行时基（hal_timer 用） */
 
     HAL_CLOCK_NUM      /**< 时钟名个数 */
 } hal_clock_name_t;

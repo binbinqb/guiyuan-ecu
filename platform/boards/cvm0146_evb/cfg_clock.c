@@ -44,6 +44,10 @@ const hal_clock_cfg_item_t hal_clock_cfg[] =
     { HAL_CLOCK_ADC0, HAL_CLOCK_SRC_PLL, 4U, true },
     { HAL_CLOCK_ADC1, HAL_CLOCK_SRC_PLL, 4U, true },
 
+    /* LPIT 自由运行时基（hal_timer 使用）：源 PLL_DIV2 = 60 MHz。
+     * 32 位计数回绕约 71.58 s，Core Time 的两次更新间隔必须远小于此值。 */
+    { HAL_CLOCK_LPIT,  HAL_CLOCK_SRC_PLL_DIV2, 1U, true },
+
     /* ── 仅门控类 ────────────────────────────────────────────────
      * PORT 时钟不依赖复位默认值，显式开启（官方例程同做法） */
     { HAL_CLOCK_PORTA, HAL_CLOCK_SRC_NONE, 1U, true },
