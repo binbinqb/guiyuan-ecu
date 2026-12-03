@@ -127,3 +127,24 @@ bool hal_wdg_is_enabled(void)
 {
     return (s_started != 0U);
 }
+
+hal_status_t hal_wdg_disable(void)
+{
+    WdgDrv_ConfigureType cur;
+
+    if (s_inited == 0U) {
+        return HAL_ERR_NOT_INIT;
+    }
+
+    WdgDrv_Disable(&s_wdg);
+
+    /* 回读确认真的关了：锁定状态下 Disable 可能无效。 */
+    (void)memset(&cur, 0, sizeof(cur));
+    WdgDrv_GetCurrentConfig(&s_wdg, &cur);
+    if (cur.enable != 0U) {
+        return HAL_ERR_HARDWARE;
+    }
+
+    s_started = 0U;
+    return HAL_OK;
+}

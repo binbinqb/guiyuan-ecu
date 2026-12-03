@@ -47,4 +47,12 @@ hal_status_t hal_wdg_get_status(hal_wdg_status_t *status);
 /** @brief 是否已启用(供上层决定是否承担刷新责任) */
 bool hal_wdg_is_enabled(void);
 
+/** @brief 关闭看门狗
+ *  @retval HAL_OK 已关闭; @ref HAL_ERR_NOT_INIT 未初始化
+ *  @warning 这是**显式放弃安全监督**，不是常规操作。仅用于硬件本身要求
+ *           关闭的场合（如进入 STANDBY——手册注明该模式下 WDG 非唤醒源、
+ *           继续运行会产生非预期结果）。已锁定的看门狗可能拒绝关闭，
+ *           此时返回 @ref HAL_ERR_HARDWARE，调用方必须重新评估休眠决策。 */
+hal_status_t hal_wdg_disable(void);
+
 #endif /* HAL_WDG_H */

@@ -13,6 +13,7 @@
 #include "hal_irq.h"
 #include "hal_sh.h"
 #include "hal_systick.h"
+#include "hal_power.h"
 #include "hal_timer.h"
 #include "hal_uart.h"
 #include "hal_wdg.h"
@@ -54,6 +55,10 @@ bool board_init(void)
         return false;
     }
     if (time_init() != HAL_OK) {
+        return false;
+    }
+    /* 只做绑定与"上次唤醒来源"记录，不进入任何低功耗模式。 */
+    if (hal_power_init() != HAL_OK) {
         return false;
     }
     hal_irq_init();

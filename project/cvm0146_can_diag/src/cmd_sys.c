@@ -9,6 +9,7 @@
 #endif
 #include "hal_sh.h"
 #include "hal_irq.h"
+#include "hal_power.h"
 #include "hal_systick.h"
 #include "hal_timer.h"
 #include "hal_wdg.h"
@@ -97,6 +98,13 @@ static int cmd_sys(int argc, char *argv[])
         } else {
             hal_sh_print("wdg       = not managed by HAL\r\n");
         }
+    }
+    {
+        static const char *const names[] = { "RUN", "STOP", "STANDBY" };
+        hal_power_mode_t m = hal_power_last_wake_mode();
+
+        hal_sh_print("last wake = %s\r\n",
+                     ((unsigned)m < 3U) ? names[m] : "?");
     }
     hal_sh_print("heartbeat = %u ms\r\n", (unsigned)CONFIG_HEARTBEAT_MS);
     hal_sh_print("missed    = %u\r\n", (unsigned)missed_periods);
