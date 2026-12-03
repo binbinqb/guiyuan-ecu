@@ -299,7 +299,13 @@ static hal_status_t irq_target(hal_gpio_handle_t pin, uint8_t *port, uint8_t *pi
     if (pin->backend != HAL_GPIO_BE_ONCHIP) {
         return HAL_ERR_NOT_SUPPORTED;   /* 扩展器/mux 无逐脚原生 IRQ */
     }
+    if ((pin->mode < HAL_GPIO_DIN) || (pin->mode > HAL_GPIO_QP0)) {
+        return HAL_ERR_NOT_SUPPORTED;
+    }
     idx = (size_t)(pin - GPIO_START);
+    if (gpio_cache[idx].ops == NULL) {
+        return HAL_ERR_NOT_READY;
+    }
     *port   = s_onchip_ctx[idx].port;
     *pin_no = s_onchip_ctx[idx].pin;
     return HAL_OK;
@@ -335,6 +341,10 @@ hal_status_t hal_gpio_irq_config(hal_gpio_handle_t pin,
         return HAL_ERR_PARAM;
     }
 
+    if ((unsigned)mode > (unsigned)HAL_GPIO_IRQ_HIGH) {
+        return HAL_ERR_NOT_SUPPORTED;
+    }
+
     slot = irq_find(pin);
     if (slot == NULL) {
         if (mode == HAL_GPIO_IRQ_NONE) {
@@ -365,10 +375,6 @@ hal_status_t hal_gpio_irq_config(hal_gpio_handle_t pin,
         slot->mode    = HAL_GPIO_IRQ_NONE;
         slot->enabled = 0U;
         return HAL_OK;
-    }
-
-    if ((unsigned)mode > (unsigned)HAL_GPIO_IRQ_HIGH) {
-        return HAL_ERR_NOT_SUPPORTED;
     }
 
     slot->pin     = pin;
@@ -417,8 +423,32 @@ hal_status_t hal_gpio_irq_disable(hal_gpio_handle_t pin)
     if (irq_target(pin, &port, &pin_no) != HAL_OK) {
         return HAL_ERR_NOT_SUPPORTED;
     }
-    slot->enabled = 0U;      /* 先摘表：已在执行的 ISR 不会再分发 */
-    return hal_gpio_onchip_irq_set(port, pin_no, HAL_GPIO_IRQ_NONE);
+    if (hal_gpio_onchip_irq_set(port, pin_no, HAL_GPIO_IRQ_NONE) != HAL_OK) {
+        return HAL_ERR_HARDWARE;
+    }
+    slot->enabled = 0U;
+    return hal_gpio_onchip_irq_clear(port, pin_no);
+}
+
+hal_status_t hal_gpio_irq_get_pending(hal_gpio_handle_t pin, bool *pending)
+{
+    uint8_t port;
+    uint8_t pin_no;
+    hal_status_t st = irq_target(pin, &port, &pin_no);
+    const gpio_irq_slot_t *slot;
+
+    if (st != HAL_OK) {
+        return st;
+    }
+    if (pending == NULL) {
+        return HAL_ERR_PARAM;
+    }
+    slot = irq_find(pin);
+    if ((slot == NULL) || (slot->enabled == 0U)) {
+        return HAL_ERR_NOT_READY;
+    }
+    *pending = hal_gpio_onchip_irq_pending(port, pin_no);
+    return HAL_OK;
 }
 
 hal_status_t hal_gpio_irq_clear(hal_gpio_handle_t pin)
@@ -455,13 +485,12 @@ void hal_gpio_irq_dispatch(uint8_t port, uint32_t pending)
             continue;
         }
 
-        /* 先清本位再回调。电平触发下条件仍满足会立刻再次进入，
-         * 这里同时关掉该脚，由上层显式重新使能，不在 ISR 里自旋。 */
-        (void)hal_gpio_onchip_irq_clear(port, slot_pin);
+        /* 电平条件可能持续成立。先关闭检测，再清本脚标志。 */
         if ((slot->mode == HAL_GPIO_IRQ_LOW) || (slot->mode == HAL_GPIO_IRQ_HIGH)) {
             (void)hal_gpio_onchip_irq_set(port, slot_pin, HAL_GPIO_IRQ_NONE);
             slot->enabled = 0U;
         }
+        (void)hal_gpio_onchip_irq_clear(port, slot_pin);
         if (slot->cb != NULL) {
             slot->cb(slot->pin);
         }

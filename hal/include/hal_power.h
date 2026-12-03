@@ -13,6 +13,7 @@
 #define HAL_POWER_H
 
 #include "hal_comm.h"
+#include "hal_gpio.h"
 
 /** 电源模式。 */
 typedef enum {
@@ -22,7 +23,7 @@ typedef enum {
 
 /** 唤醒条件。至少选择一个已经支持的唤醒源。 */
 typedef struct {
-    bool wake_on_pin;   /**< 管脚中断唤醒(需相应端口已配置中断) */
+    hal_gpio_handle_t wake_pin; /**< 已使能 IRQ 的物理数字输入，NULL 禁用 */
     bool wake_on_can0;  /**< CAN0 PNET，配合 LPIT 超时使用 */
     uint16_t can0_std_id; /**< 标准数据帧完整 ID */
     uint32_t lpit_timeout_ms; /**< LPIT 单次唤醒，0 禁用，最大 10000 ms */
@@ -53,5 +54,8 @@ hal_power_mode_t hal_power_last_wake_mode(void);
  *  @note  enter_stop 在清除硬件标志**之前**保存该值，否则上层无法区分
  *          是管脚、定时器还是复位脚唤醒的。 */
 const char *hal_power_last_wake_source_str(void);
+
+/** @brief 最近一次 STOP 挂起的 GPIO，未检测到时返回 NULL。 */
+hal_gpio_handle_t hal_power_last_wake_pin(void);
 
 #endif /* HAL_POWER_H */

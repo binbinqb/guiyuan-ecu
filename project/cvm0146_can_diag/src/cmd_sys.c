@@ -37,7 +37,7 @@ static volatile uint32_t s_wake_events;
 
 static bool stop_event_pending(void)
 {
-    return s_wake_events != 0U;
+    return (s_wake_events != 0U) || (hal_gpio_read(&gpio_BTN1) != 1);
 }
 
 static void stop_wake_cb(hal_gpio_handle_t pin)
@@ -112,7 +112,7 @@ static int cmd_sys(int argc, char *argv[])
             hal_sh_print("entering STOP, LPIT timeout=%u ms\r\n",
                          (unsigned)wake.lpit_timeout_ms);
         } else {
-            wake.wake_on_pin = true;
+            wake.wake_pin = &gpio_BTN1;
             wake.event_pending = stop_event_pending;
             s_wake_events = 0U;
             if (hal_gpio_irq_config(&gpio_BTN1, HAL_GPIO_IRQ_FALLING, stop_wake_cb) != HAL_OK ||
@@ -124,16 +124,17 @@ static int cmd_sys(int argc, char *argv[])
         }
 
         st = hal_power_enter_stop(&wake);
-        if (wake.wake_on_pin) {
+        if (wake.wake_pin != NULL) {
             (void)hal_gpio_irq_disable(&gpio_BTN1);
         }
         if (st != HAL_OK) {
             hal_sh_print("STOP incomplete: st=%d\r\n", (int)st);
             return 0;
         }
-        hal_sh_print("back from STOP (st=%d), wake=STOP src=%s irq=%u\r\n",
+        hal_sh_print("back from STOP (st=%d), wake=STOP src=%s pin=%s irq=%u\r\n",
                      (int)st, hal_power_last_wake_source_str(),
-                     wake.wake_on_pin ? (unsigned)s_wake_events : 0U);
+                     (hal_power_last_wake_pin() == &gpio_BTN1) ? "BTN1" : "-",
+                     (wake.wake_pin != NULL) ? (unsigned)s_wake_events : 0U);
 #else
         hal_sh_print("STOP requires bare-metal runtime\r\n");
 #endif

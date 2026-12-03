@@ -289,6 +289,11 @@ hal_status_t hal_gpio_irq_enable(hal_gpio_handle_t pin);
 /** @brief 关闭引脚中断（保留回调与模式，可再次使能） */
 hal_status_t hal_gpio_irq_disable(hal_gpio_handle_t pin);
 
+/** @brief 查询已使能引脚的硬件 pending，保持标志供 ISR 使用。
+ *  @retval HAL_ERR_NOT_READY 引脚中断未使能
+ *  @note  用于 STOP 交接时须保持中断屏蔽。 */
+hal_status_t hal_gpio_irq_get_pending(hal_gpio_handle_t pin, bool *pending);
+
 /** @brief 清除该引脚的 pending 标志（W1C，只清本位） */
 hal_status_t hal_gpio_irq_clear(hal_gpio_handle_t pin);
 
@@ -307,6 +312,9 @@ hal_status_t hal_gpio_onchip_irq_set(uint8_t port, uint8_t pin,
                                      hal_gpio_irq_mode_t mode);
 /** @brief 清除引脚 pending(W1C) */
 hal_status_t hal_gpio_onchip_irq_clear(uint8_t port, uint8_t pin);
+
+/** @brief 读取单个引脚的硬件 pending。 */
+bool hal_gpio_onchip_irq_pending(uint8_t port, uint8_t pin);
 
 /* ── 调试 API ─────────────────────────────────────────────────── */
 #ifdef HAL_GPIO_DEBUG

@@ -32,6 +32,7 @@ static PowerDrvType            s_power;
 static uint8_t                 s_inited;
 static hal_power_mode_t        s_wake_mode = HAL_POWER_MODE_RUN;
 static bool                   s_can0_wake;
+static hal_gpio_handle_t      s_wake_pin;
 static PowerDrvWakeupFlagType  s_wake_source = POWERDRV_NO_WU;
 
 hal_status_t hal_power_init(void)
@@ -111,6 +112,7 @@ hal_status_t hal_power_enter_stop(const hal_power_wake_t *wake)
     uint32_t core_hz = 0U;
     LpitDrvType lpit;
     bool can_armed = false;
+    bool pin_pending = false;
 
     if (s_inited == 0U) {
         return HAL_ERR_NOT_INIT;
@@ -121,8 +123,8 @@ hal_status_t hal_power_enter_stop(const hal_power_wake_t *wake)
     if (wake->wake_on_can0 && (wake->lpit_timeout_ms == 0U)) {
         return HAL_ERR_PARAM;
     }
-    if ((!wake->wake_on_pin && (wake->lpit_timeout_ms == 0U)) ||
-        (wake->wake_on_pin && (wake->event_pending == NULL)) ||
+    if (((wake->wake_pin == NULL) && (wake->lpit_timeout_ms == 0U)) ||
+        ((wake->wake_pin != NULL) && (wake->event_pending == NULL)) ||
         (wake->lpit_timeout_ms > LPIT_MAX_WAKE_MS)) {
         return HAL_ERR_PARAM;
     }
@@ -138,7 +140,14 @@ hal_status_t hal_power_enter_stop(const hal_power_wake_t *wake)
     }
 
     irq = hal_irq_save();
-    if ((wake->event_pending != NULL) && wake->event_pending()) {
+    if (wake->wake_pin != NULL) {
+        st = hal_gpio_irq_get_pending(wake->wake_pin, &pin_pending);
+        if (st != HAL_OK) {
+            hal_irq_restore(irq);
+            return st;
+        }
+    }
+    if (pin_pending || ((wake->event_pending != NULL) && wake->event_pending())) {
         hal_irq_restore(irq);
         return HAL_ERR_BUSY;
     }
@@ -148,6 +157,7 @@ hal_status_t hal_power_enter_stop(const hal_power_wake_t *wake)
     s_wake_mode = HAL_POWER_MODE_RUN;
     s_wake_source = POWERDRV_NO_WU;
     s_can0_wake = false;
+    s_wake_pin = NULL;
     /* CAN0 当前以 APB 为协议时钟，休眠期间保留其 500 kbit/s 位时序。 */
     if (wake->wake_on_can0) {
         st = hal_can0_pnet_arm(wake->can0_std_id);
@@ -163,6 +173,11 @@ hal_status_t hal_power_enter_stop(const hal_power_wake_t *wake)
         __DSB();
         PowerDrv_SetPowerMode(&s_power, POWERDRV_POWER_MODE_STOP);
         __ISB();
+        if ((wake->wake_pin != NULL) &&
+            (hal_gpio_irq_get_pending(wake->wake_pin, &pin_pending) == HAL_OK) &&
+            pin_pending) {
+            s_wake_pin = wake->wake_pin;
+        }
         s_wake_mode = (PowerDrv_GetPreviousPmcMode(&s_power) == POWERDRV_POWER_MODE_STOP)
                     ? HAL_POWER_MODE_STOP : HAL_POWER_MODE_RUN;
         s_wake_source = PowerDrv_GetWakeupSource(&s_power);
@@ -180,10 +195,11 @@ hal_status_t hal_power_enter_stop(const hal_power_wake_t *wake)
 
         if (can_status != HAL_OK) {
             st = can_status;
-        } else if ((st == HAL_OK) && !s_can0_wake && !wake->wake_on_pin &&
-                   (s_wake_source != POWERDRV_LPIT_WU)) {
-            st = HAL_ERR_BUSY;
         }
+    }
+    if ((st == HAL_OK) && !s_can0_wake && (s_wake_pin == NULL) &&
+        (s_wake_source != POWERDRV_LPIT_WU)) {
+        st = HAL_ERR_BUSY;
     }
     restore = wake->wake_on_can0 ? HAL_OK : hal_clock_sys_restore();
     if ((hal_clock_get_freq(HAL_CLOCK_CORE, &core_hz) != HAL_OK) ||
@@ -208,6 +224,9 @@ const char *hal_power_last_wake_source_str(void)
     if (s_can0_wake) {
         return "CAN0";
     }
+    if (s_wake_pin != NULL) {
+        return "GPIO";
+    }
     switch (s_wake_source) {
     case POWERDRV_PORTA_WU:  return "PORTA";
     case POWERDRV_PORTB_WU:  return "PORTB";
@@ -221,4 +240,10 @@ const char *hal_power_last_wake_source_str(void)
     case POWERDRV_CMP_WU:    return "CMP";
     default:                 return "unknown";
     }
+}
+
+
+hal_gpio_handle_t hal_power_last_wake_pin(void)
+{
+    return s_wake_pin;
 }

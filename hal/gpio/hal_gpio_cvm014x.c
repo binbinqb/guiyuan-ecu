@@ -370,6 +370,11 @@ hal_status_t hal_gpio_onchip_irq_clear(uint8_t port, uint8_t pin)
     return HAL_OK;
 }
 
+bool hal_gpio_onchip_irq_pending(uint8_t port, uint8_t pin)
+{
+    return (PinsDrv_GetPortIntFlag(&s_port_obj[port]) & (1UL << pin)) != 0U;
+}
+
 /* 5 个端口向量各自独立。ISR 只读位图并交给框架分发，
  * 未注册位既不分发也不清除。 */
 void PORTA_Handler(void)
