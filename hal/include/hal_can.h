@@ -128,13 +128,19 @@ typedef void (*hal_can_rx_callback_t)(uint8_t controller,
                                       const hal_can_frame_t *frame);
 
 /**
- * @brief 发送完成回调
+ * @brief 发送结果回调
  * @param controller 硬件控制器实例号
  * @param tx_handle  发送时 hal_can_frame_t.tx_handle 的值, 原样带回
- * @details TX 邮箱未开中断, 完成由 poll()/send() 轮询检测, 因此本回调运行在
- *          调用上下文而非中断。ISO-TP 用它推进连续帧, 不必依赖 N_As 超时兜底。
+ * @param result     HAL_OK=已上总线; HAL_ERR_CAN_BUS_OFF=bus-off 取消;
+ *                   HAL_ERR_NOT_READY=控制器停止时取消
+ * @details 契约: 每个被 send() 受理(HAL_OK)的请求, 有且仅有一次本回调 ——
+ *          正常完成、bus-off 取消、stop 取消都算。上层据此推进 ISO-TP 连续帧,
+ *          不必依赖 N_As 超时兜底。
+ *          TX 邮箱未开中断, 完成由 poll()/send() 轮询检测, 故本回调运行在
+ *          调用上下文而非中断, 可以安全地再次调用 hal_can_send()。
  */
-typedef void (*hal_can_tx_callback_t)(uint8_t controller, uint16_t tx_handle);
+typedef void (*hal_can_tx_callback_t)(uint8_t controller, uint16_t tx_handle,
+                                      hal_status_t result);
 
 /** @brief 通道诊断统计信息 */
 typedef struct {

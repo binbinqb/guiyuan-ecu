@@ -20,7 +20,7 @@
 #include "hal_can.h"
 #include "hal_clock.h"
 #include "hal_irq.h"
-#include "hal_systick.h"
+#include "core_time.h"
 #include "lwrb.h"
 #include "drivers/flexcan/flexcan_drv.h"
 #include "drivers/cpu/cva/CVM014x.h"
@@ -91,6 +91,8 @@ static volatile can_recovery_state_t s_recovery;
 static uint32_t s_tx_pending;
 static uint16_t s_tx_handle[HAL_CAN0_TX_MB_MAX];  /* 各 TX 槽登记的句柄, 完成时回传 */
 static hal_can_tx_callback_t s_tx_cb;             /* 发送完成回调(NULL=不通知) */
+
+static void can_cancel_pending(hal_can_t *self, hal_status_t reason);
 
 /**
  * @brief  抓取关键寄存器快照存入 diag(引擎死因判据)
@@ -399,10 +401,9 @@ static hal_status_t can_stop(hal_can_t *self)
     for (wait = 0U; (wait < CAN_FREEZE_WAIT_MAX) && FlexCanReg_GetFreezeAck(reg); wait++) {
     }
 
-    /* 丢弃排队中的发送请求，避免 start() 后补发陈旧帧。 */
-    hal_irq_critical_enter();
-    s_tx_pending = 0U;
-    hal_irq_critical_exit();
+    /* 取消所有未完成请求并逐个通知。契约要求：每个被受理的请求都有且仅有一次确认，
+     * 控制器停止也不能让调用方空等。此处已关中断，无并发，不必再进临界区。 */
+    can_cancel_pending(self, HAL_ERR_NOT_READY);
 
     self->started = 0U;
     return HAL_OK;
@@ -432,7 +433,36 @@ static void can_complete_tx(hal_can_t *self)
     /* 回调放到扫描之后统一触发：回调里可能立刻发下一帧，重入扫描会重复取同一槽。 */
     for (slot = 0U; slot < count; slot++) {
         if (s_tx_cb != NULL) {
-            s_tx_cb(self->obj.instance, done[slot]);
+            s_tx_cb(self->obj.instance, done[slot], HAL_OK);
+        }
+    }
+}
+
+/**
+ * @brief 取消所有未完成的发送请求, 逐个通知调用方
+ * @param self   对象
+ * @param reason 通知结果码(bus-off / 控制器停止)
+ * @details 保证"每个受理的请求有且仅有一次确认": 被取消的请求同样回调,
+ *          否则上层只能靠超时兜底, 连续帧节拍会失控。
+ */
+static void can_cancel_pending(hal_can_t *self, hal_status_t reason)
+{
+    uint16_t cancelled[HAL_CAN0_TX_MB_MAX];
+    uint8_t  count = 0U;
+    uint8_t  slot;
+
+    for (slot = 0U; slot < s_tx_mb_num; slot++) {
+        if ((s_tx_pending & (1UL << slot)) != 0U) {
+            cancelled[count] = s_tx_handle[slot];
+            count++;
+            self->diag.tx_cancel_count++;
+        }
+    }
+    s_tx_pending = 0U;
+
+    for (slot = 0U; slot < count; slot++) {
+        if (s_tx_cb != NULL) {
+            s_tx_cb(self->obj.instance, cancelled[slot], reason);
         }
     }
 }
@@ -672,7 +702,9 @@ static void can_rx_isr_collect(void)
                           ? HAL_CAN_MAX_DLC : msg_obj.dlc;
                 (void)memcpy(frame.data, msg_obj.data, frame.dlc);
                 frame.tx_handle     = 0U;
-                frame.timestamp_ms  = hal_systick_ms();
+                /* 权威时间取 Core Time 快照。等 Timer 自由运行计数落地后，
+                 * 这里应改读原始计数，避免用周期更新的毫秒快照充当精确事件时刻。 */
+                frame.timestamp_ms  = time_now_ms();
                 can_rx_store(&hal_can0, &frame);
             }
         }

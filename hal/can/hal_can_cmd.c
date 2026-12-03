@@ -52,7 +52,8 @@ static uint8_t s_rxbuf_head  = 0U;  /**< 下一写位置 */
 static uint8_t s_rxbuf_tail  = 0U;  /**< 下一读位置 */
 static uint8_t s_rxbuf_count = 0U;  /**< 当前条目数 */
 static uint8_t s_attached    = 0U;  /**< sniffer 是否已注册(幂等) */
-static volatile uint16_t s_last_tx_handle; /**< 最近一次完成回调带回的句柄 */
+static volatile uint16_t s_last_tx_handle; /**< 最近一次确认带回的句柄 */
+static volatile hal_status_t s_last_tx_result; /**< 最近一次确认的结果码 */
 static uint16_t s_tx_seq;                  /**< 发送序号, 写入 tx_handle 供确认链路验证 */
 
 /**
@@ -61,7 +62,8 @@ static uint16_t s_tx_seq;                  /**< 发送序号, 写入 tx_handle �
  * @param tx_handle  发送时登记的句柄
  * @details 仅记录最后一个句柄，供 can diag 观察确认通路是否接通。
  */
-static void can_cmd_tx_cb(uint8_t controller, uint16_t tx_handle);
+static void can_cmd_tx_cb(uint8_t controller, uint16_t tx_handle,
+                          hal_status_t result);
 
 /**
  * @brief ring 推入一帧(满则覆盖最旧)
@@ -93,10 +95,12 @@ static void can_cmd_sniff_cb(uint8_t controller, const hal_can_frame_t *frame)
     }
 }
 
-static void can_cmd_tx_cb(uint8_t controller, uint16_t tx_handle)
+static void can_cmd_tx_cb(uint8_t controller, uint16_t tx_handle,
+                          hal_status_t result)
 {
     HAL_UNUSED(controller);
     s_last_tx_handle = tx_handle;
+    s_last_tx_result = result;
 }
 
 /**
@@ -419,7 +423,8 @@ static void can_cmd_diag(int argc, char *argv[])
     hal_sh_print("  last_err=%d err_event=%u err_status=0x%X tx_cancel=%u\r\n",
                  (int)d.last_error, (unsigned int)d.last_error_event,
                  (unsigned int)d.last_error_status, (unsigned int)d.tx_cancel_count);
-    hal_sh_print("  last_tx_handle=%u\r\n", (unsigned int)s_last_tx_handle);
+    hal_sh_print("  last_tx_handle=%u result=%d\r\n",
+                 (unsigned int)s_last_tx_handle, (int)s_last_tx_result);
     if (d.snap_valid != 0U) {
         hal_sh_print("  snap: MCR=0x%08X CTRL1=0x%08X ECR=0x%08X ESR1=0x%08X IFLAG1=0x%08X\r\n",
                      (unsigned int)d.mcr_snap, (unsigned int)d.ctrl1_snap,
