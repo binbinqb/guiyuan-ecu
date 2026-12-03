@@ -672,3 +672,18 @@ hal_status_t hal_clock_sys_restore(void)
     }
     return HAL_OK;
 }
+
+/* LPIT 当前由 Power HAL 独占，使用与 SYS 切换无关的 LPO。 */
+hal_status_t hal_clock_lpit_wake_set(bool enable)
+{
+    const ClockDrv_ModuleClkConfigType cfg = {
+        .gating = enable,
+        .source = CLOCKDRV_LPO_128K,
+    };
+
+    if (!s_inited) {
+        return HAL_ERR_NOT_INIT;
+    }
+    return ClockDrv_ConfigureClock(&s_clock, CLOCKDRV_LPIT, &cfg)
+           ? HAL_OK : HAL_ERR_HARDWARE;
+}

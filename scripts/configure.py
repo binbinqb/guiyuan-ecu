@@ -157,7 +157,7 @@ def create_target(template, sdk, backend, config):
     add_group(groups, "HAL Tick", tick_sources)
     add_group(groups, "CVA Drivers", [
         device / "drivers" / name / f"{name}_drv.c"
-        for name in ("clock", "pins", "wdg", "uart", "flexcan", "reset", "power")
+        for name in ("clock", "pins", "wdg", "uart", "flexcan", "reset", "power", "lpit")
     ] + [device / "drivers/cpu/irq/irq_drv.c"])
     add_group(groups, "Bare metal", [ROOT / "ports/baremetal/runtime.c"],
               excluded if use_freertos else None)

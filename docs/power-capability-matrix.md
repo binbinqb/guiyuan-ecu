@@ -64,13 +64,13 @@ WDG 在 STOP 下可用、且其超时中断可作同步唤醒源，SoC 能在休
 
 **C3 — STANDBY 唤回是复位型重建。** SCG/PCC/PCC 门控在 STANDBY 全关，唤醒后必须重建时钟树；SRAM 虽保持但不可访问，因此运行期状态（队列、时基累积器）不能在休眠中被读写。文档 9.5 的要求在此成立：**复位型唤醒默认建立新的单调时间 epoch**。
 
-**C4 — 时基在 STANDBY 下会停。** 当前 LPIT 时钟源是 PLL_DIV2（60 MHz），进 STANDBY 前必须关 PLL，计数中断。LPIT 虽可在 STANDBY 以 LPO128K 继续工作，但那需要**在进入前切换时钟源**，且 LPO 精度有限，不能与 60 MHz 阶段的计数直接相减。要做休眠时间连续，须按文档 9.5 用 LPO/RTC 补偿并重建 raw 锚点。
+**C4 — 当前裸机 SysTick 时基在 STOP 期间暂停。** LPIT 由 LPO 128 kHz 驱动，只负责定时唤醒。当前软件毫秒不计入休眠时长。
 
 **C5 — CMU 与 FCCU 在 STANDBY 失效。** 休眠期间频率超限与故障汇聚都无人监视。若这两项是安全目标的一部分，STANDBY 不可用。
 
 **C6 — STOP 下 DEBUG 关闭。** 调试期间进入 STOP 会失去连接，台架验证需要预留唤醒条件（定时 LPIT/RTC 唤醒）才能观察。
 
-## 5. STOP 模式的实施要点（推导，未实现）
+## 5. STOP 模式的实施要点
 
 进入序列必须保证：
 
@@ -96,7 +96,20 @@ WDG 在 STOP 下可用、且其超时中断可作同步唤醒源，SoC 能在休
 - **SDK 清 SLEEPDEEP 不等于 Sleep**：本芯片 STOP 由 PMC 接管，与 ARM 通用语义无关。此前"清 SLEEPDEEP 就是浅睡"的判断作废。
 - **STOP 的唤醒源不由 PMC 记录**：STOP 是同步中断唤醒，`GetWakeupSource` 返回 unknown 属预期。唤醒来源应从中断层获取。
 
-## 8. 仍待验证
+## 8. LPIT 定时唤醒实测（2026-12-03）
+
+裸机执行 `sys s <毫秒>`，有效范围为 1 至 10000 ms。Power HAL 用 LPO 128 kHz 驱动 LPIT 通道 0，设置单次超时，唤醒后在恢复全局中断前清除计时器及 NVIC 标志。SysTick 仍是运行时唯一的毫秒时基，STOP 期间暂停累计。
+
+| 设置值 | COM4 发送命令到收到返回行 | 结果 |
+| --- | --- | --- |
+| 250 ms | 262.4 ms | STOP / LPIT |
+| 500 ms | 512.9 ms | STOP / LPIT |
+| 1000 ms | 1015.1 ms | STOP / LPIT |
+| 10000 ms | 约 10.04 s | STOP / LPIT |
+
+串口往返时间包含 Shell、串口传输及恢复开销。最长测试前后板上 SysTick 毫秒仅增加 37 ms。`sys s` 使用 S2 唤醒。CAN0 PNET 请求当前返回 `HAL_ERR_NOT_SUPPORTED`。
+
+## 9. 仍待验证
 
 - 各模式实测电流（缺电流表，只能看现象不能看功耗）
 - STOP 唤醒到主循环恢复的时延

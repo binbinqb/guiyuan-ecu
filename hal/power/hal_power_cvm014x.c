@@ -22,6 +22,9 @@
 #include "hal_systick.h"
 #include "hal_wdg.h"
 #include "drivers/power/power_drv.h"
+#include "drivers/lpit/lpit_drv.h"
+#include "drivers/cpu/irq/irq_drv.h"
+#include "lpit_reg.h"
 #include "drivers/cpu/cva/CVM014x.h"
 
 static PowerDrvType            s_power;
@@ -48,6 +51,55 @@ hal_status_t hal_power_init(void)
     return HAL_OK;
 }
 
+#if defined(CONFIG_BAREMETAL)
+#define LPIT_WAKE_CHANNEL  0U
+#define LPIT_WAKE_MASK     (1UL << LPIT_WAKE_CHANNEL)
+#define LPIT_TICKS_PER_MS  128U
+#define LPIT_MAX_WAKE_MS   10000U
+
+static hal_status_t lpit_wake_start(LpitDrvType *lpit, uint32_t timeout_ms)
+{
+    LpitDrv_ConfigType module;
+    LpitDrv_ChannelConfigType channel;
+    hal_status_t st = hal_clock_lpit_wake_set(true);
+
+    if (st != HAL_OK) {
+        return st;
+    }
+    LpitDrv_Init(lpit, LPIT);
+    LpitDrv_GetDefaultConfig(&module);
+    module.enableRunInLowPower = true;
+    LpitDrv_Configure(lpit, &module);
+
+    LpitDrv_GetDefaultChannelConfig(&channel);
+    channel.enableStopOnInterrupt = true;
+    channel.period = timeout_ms * LPIT_TICKS_PER_MS;
+    if (!LpitDrv_ConfigureChannel(lpit, LPIT_WAKE_CHANNEL, &channel)) {
+        (void)hal_clock_lpit_wake_set(false);
+        return HAL_ERR_HARDWARE;
+    }
+    LpitDrv_ClearInterruptFlagTimerChannels(lpit, LPIT_WAKE_MASK);
+    IrqDrv_ClearPending(LPIT0_Ch0_IRQn);
+    IrqDrv_EnableIrq(LPIT0_Ch0_IRQn);
+    LpitDrv_StartTimerChannels(lpit, LPIT_WAKE_MASK);
+    return HAL_OK;
+}
+
+static hal_status_t lpit_wake_stop(LpitDrvType *lpit)
+{
+    /* STOP 交接全程屏蔽 IRQ，由本函数在恢复中断前清除计时器 IRQ。 */
+    IrqDrv_DisableIrq(LPIT0_Ch0_IRQn);
+    LpitDrv_StopTimerChannels(lpit, LPIT_WAKE_MASK);
+    if (LpitDrv_GetInterruptFlagTimerChannels(lpit, LPIT_WAKE_MASK) != 0U) {
+        s_wake_source = POWERDRV_LPIT_WU;
+    }
+    LpitDrv_DisableTimerChannelInterrupt(lpit, LPIT_WAKE_MASK);
+    LpitDrv_ClearInterruptFlagTimerChannels(lpit, LPIT_WAKE_MASK);
+    IrqDrv_ClearPending(LPIT0_Ch0_IRQn);
+    return hal_clock_lpit_wake_set(false);
+}
+#endif
+
 hal_status_t hal_power_enter_stop(const hal_power_wake_t *wake)
 {
 #if defined(CONFIG_BAREMETAL)
@@ -55,12 +107,20 @@ hal_status_t hal_power_enter_stop(const hal_power_wake_t *wake)
     hal_status_t st;
     hal_status_t restore;
     uint32_t core_hz = 0U;
+    LpitDrvType lpit;
 
     if (s_inited == 0U) {
         return HAL_ERR_NOT_INIT;
     }
-    if ((wake == NULL) || (wake->event_pending == NULL) ||
-        (!wake->wake_on_pin && !wake->wake_on_can0 && !wake->wake_on_lpit)) {
+    if (wake == NULL) {
+        return HAL_ERR_PARAM;
+    }
+    if (wake->wake_on_can0) {
+        return HAL_ERR_NOT_SUPPORTED;
+    }
+    if ((!wake->wake_on_pin && (wake->lpit_timeout_ms == 0U)) ||
+        (wake->wake_on_pin && (wake->event_pending == NULL)) ||
+        (wake->lpit_timeout_ms > LPIT_MAX_WAKE_MS)) {
         return HAL_ERR_PARAM;
     }
     if ((__get_IPSR() != 0U) || (__get_PRIMASK() != 0U) ||
@@ -75,13 +135,19 @@ hal_status_t hal_power_enter_stop(const hal_power_wake_t *wake)
     }
 
     irq = hal_irq_save();
-    if (wake->event_pending()) {
+    if ((wake->event_pending != NULL) && wake->event_pending()) {
         hal_irq_restore(irq);
         return HAL_ERR_BUSY;
     }
     /* PRIMASK 保留新 IRQ 的 pending 状态；WFI 可被它唤醒，ISR 在恢复后运行。 */
     SysTick->CTRL &= ~SysTick_CTRL_TICKINT_Msk;
+    SCB->ICSR = SCB_ICSR_PENDSTCLR_Msk;
+    s_wake_mode = HAL_POWER_MODE_RUN;
+    s_wake_source = POWERDRV_NO_WU;
     st = hal_clock_sys_to_firc();
+    if ((st == HAL_OK) && (wake->lpit_timeout_ms != 0U)) {
+        st = lpit_wake_start(&lpit, wake->lpit_timeout_ms);
+    }
     if (st == HAL_OK) {
         PowerDrv_ClrPreviousPmcMode(&s_power);
         __DSB();
@@ -91,7 +157,10 @@ hal_status_t hal_power_enter_stop(const hal_power_wake_t *wake)
                     ? HAL_POWER_MODE_STOP : HAL_POWER_MODE_RUN;
         s_wake_source = PowerDrv_GetWakeupSource(&s_power);
         PowerDrv_ClrAllWakupFlags(&s_power);
-        if (s_wake_mode != HAL_POWER_MODE_STOP) {
+        if (wake->lpit_timeout_ms != 0U) {
+            st = lpit_wake_stop(&lpit);
+        }
+        if ((st == HAL_OK) && (s_wake_mode != HAL_POWER_MODE_STOP)) {
             st = HAL_ERR_BUSY;
         }
     }

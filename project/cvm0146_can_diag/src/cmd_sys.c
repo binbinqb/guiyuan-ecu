@@ -70,36 +70,49 @@ static int cmd_sys(int argc, char *argv[])
                      (unsigned)busy_ms, (unsigned)(time_now_ms() - t0));
         return 0;
     }
-    /* 进入 STOP，用 BTN1 下降沿作唤醒源。命令返回即表示已被唤醒。 */
-    if ((argc == 2) && (argv[1][0] == 's')) {
+    if (((argc == 2) || (argc == 3)) && (strcmp(argv[1], "s") == 0)) {
 #if defined(CONFIG_BAREMETAL)
-        hal_power_wake_t wake;
+        hal_power_wake_t wake = {0};
         hal_status_t st;
 
-        (void)memset(&wake, 0, sizeof(wake));
-        wake.wake_on_pin = true;
-        wake.event_pending = stop_event_pending;
-        s_wake_events = 0U;
+        if (argc == 3) {
+            size_t len = strlen(argv[2]);
 
-        /* 唤醒源必须先在硬件上就绪，否则进 STOP 后无人能叫醒 */
-        if (hal_gpio_irq_config(&gpio_BTN1, HAL_GPIO_IRQ_FALLING, stop_wake_cb) != HAL_OK ||
-            hal_gpio_irq_enable(&gpio_BTN1) != HAL_OK) {
-            hal_sh_print("stop: cannot arm BTN1 wakeup\r\n");
-            return 0;
+            if ((len == 0U) || (len > 5U) ||
+                (strspn(argv[2], "0123456789") != len)) {
+                hal_sh_print("usage: sys s [1..10000 ms]\r\n");
+                return 0;
+            }
+            wake.lpit_timeout_ms = parse_u32(argv[2]);
+            if ((wake.lpit_timeout_ms == 0U) || (wake.lpit_timeout_ms > 10000U)) {
+                hal_sh_print("usage: sys s [1..10000 ms]\r\n");
+                return 0;
+            }
+            hal_sh_print("entering STOP, LPIT timeout=%u ms\r\n",
+                         (unsigned)wake.lpit_timeout_ms);
+        } else {
+            wake.wake_on_pin = true;
+            wake.event_pending = stop_event_pending;
+            s_wake_events = 0U;
+            if (hal_gpio_irq_config(&gpio_BTN1, HAL_GPIO_IRQ_FALLING, stop_wake_cb) != HAL_OK ||
+                hal_gpio_irq_enable(&gpio_BTN1) != HAL_OK) {
+                hal_sh_print("stop: cannot arm BTN1 wakeup\r\n");
+                return 0;
+            }
+            hal_sh_print("entering STOP, press S2 to wake...\r\n");
         }
 
-        hal_sh_print("entering STOP, press S2 to wake...\r\n");
         st = hal_power_enter_stop(&wake);
-        (void)hal_gpio_irq_disable(&gpio_BTN1);
+        if (wake.wake_on_pin) {
+            (void)hal_gpio_irq_disable(&gpio_BTN1);
+        }
         if (st != HAL_OK) {
-            hal_sh_print("STOP incomplete: st=%d irq=%u\r\n", (int)st, (unsigned)s_wake_events);
+            hal_sh_print("STOP incomplete: st=%d\r\n", (int)st);
             return 0;
         }
-        hal_sh_print("back from STOP (st=%d), wake=%s src=%s irq=%u\r\n",
-                     (int)st,
-                     (hal_power_last_wake_mode() == HAL_POWER_MODE_STOP) ? "STOP" : "RUN",
-                     hal_power_last_wake_source_str(),
-                     (unsigned)s_wake_events);
+        hal_sh_print("back from STOP (st=%d), wake=STOP src=%s irq=%u\r\n",
+                     (int)st, hal_power_last_wake_source_str(),
+                     wake.wake_on_pin ? (unsigned)s_wake_events : 0U);
 #else
         hal_sh_print("STOP requires bare-metal runtime\r\n");
 #endif
@@ -129,7 +142,7 @@ static int cmd_sys(int argc, char *argv[])
         return 0;
     }
     if (argc >= 2) {
-        hal_sh_print("usage: sys [t | b <ms> | s | c]\r\n");
+        hal_sh_print("usage: sys [t | b <ms> | s [ms] | c]\r\n");
         return 0;
     }
 

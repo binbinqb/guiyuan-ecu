@@ -20,11 +20,11 @@ typedef enum {
     HAL_POWER_MODE_STOP      /**< CPU 停止，电源与 LPO 保持，同步唤醒 */
 } hal_power_mode_t;
 
-/** 唤醒条件。全部为 false 时不允许进入休眠——没有唤醒源就等于挂死。 */
+/** 唤醒条件。至少选择一个已经支持的唤醒源。 */
 typedef struct {
     bool wake_on_pin;   /**< 管脚中断唤醒(需相应端口已配置中断) */
-    bool wake_on_can0;  /**< CAN0 PNET 报文唤醒，需提前置 PNET_EN */
-    bool wake_on_lpit;  /**< LPIT 超时唤醒(需已配置周期中断) */
+    bool wake_on_can0;  /**< CAN0 PNET 请求，当前返回 HAL_ERR_NOT_SUPPORTED */
+    uint32_t lpit_timeout_ms; /**< LPIT 单次唤醒，0 禁用，最大 10000 ms */
     bool (*event_pending)(void); /**< 本轮唤醒事件已由 ISR 锁存；关中断调用，不得阻塞 */
 } hal_power_wake_t;
 
@@ -33,7 +33,7 @@ typedef struct {
 hal_status_t hal_power_init(void);
 
 /** @brief 进入 STOP 模式，返回时已完成唤醒
- *  @param wake 唤醒条件，不得全为 false
+ *  @param wake 唤醒条件；管脚唤醒要求提供 event_pending
  *  @retval HAL_OK PMC 确认 STOP，运行时钟和时基已恢复
  *  @retval HAL_ERR_BUSY 本轮事件提前到达或 WFI 未进入 STOP
  *  @note  裸机线程上下文调用；打开唤醒 IRQ 前清零本轮锁存。

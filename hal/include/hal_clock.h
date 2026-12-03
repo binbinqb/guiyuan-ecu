@@ -272,6 +272,9 @@ hal_status_t hal_clock_sys_to_firc(void);
  *  @retval HAL_ERR_HARDWARE SDK 拒绝该配置 */
 hal_status_t hal_clock_sys_restore(void);
 
+/** @brief 以 LPO 128 kHz 为 LPIT 唤醒计时器供时钟。 */
+hal_status_t hal_clock_lpit_wake_set(bool enable);
+
 #ifdef __cplusplus
 }
 #endif
